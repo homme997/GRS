@@ -28,12 +28,13 @@ jobs:
           gradle :app:assembleRelease :admin:assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/GRS.apk"
           mkdir -p adm && cp admin/build/outputs/apk/release/admin-release.apk adm/
-      - name: 관리자 앱은 공개하지 않고 하루만 보관
-        uses: actions/upload-artifact@v4
-        with: { name: admin, path: adm/admin-release.apk, retention-days: 1 }
       - name: Releases에 올리기
         env:
           GH_TOKEN: ${{ github.token }}
+          GRS_KEY: ${{ secrets.GRS_KEY }}
         run: |
           gh release delete apk --yes --cleanup-tag || true
+          openssl enc -aes-256-cbc -pbkdf2 -salt -pass env:GRS_KEY -in adm/admin-release.apk -out adm.bin
+          gh release delete adm --yes --cleanup-tag || true
+          gh release create adm adm.bin --title "adm" --notes "-" --latest=false
           gh release create apk GRS.apk --title "개략공사비 앱 (빌드 ${{ github.run_number }})" --notes "폰에서 GRS.apk 를 눌러 받은 뒤 설치하세요." --latest
