@@ -131,7 +131,9 @@ main{flex:1;overflow-y:auto;padding:12px 14px 24px}
 <script>
 const $=id=>document.getElementById(id);
 let D={reqs:[],users:[],today:''}, tab='req', P=null, busy=false;
-const PER=[['1개월',1],['3개월',3],['6개월',6],['1년',12],['무기한',0],['날짜 지정',-1]];
+// 기간 버튼: 'd'는 날수, 'm'은 개월수, 0은 무기한, -1은 날짜 지정
+const PER=[['1일','d1'],['3일','d3'],['1주일','d7'],['1개월','m1'],['3개월','m3'],['6개월','m6'],['1년','m12'],['무기한','0'],['날짜 지정','-1']];
+function endOf(t,k){if(k[0]==='d'){const [y,m,d]=t.split('-').map(Number);return ymd(new Date(y,m-1,d+(+k.slice(1))-1))}return addM(t,+k.slice(1))}
 
 function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function addM(t,m){const [y,mo,da]=t.split('-').map(Number);const d=new Date(y,mo-1+m,1);
@@ -156,7 +158,7 @@ function render(){
       <div class="who"><strong>${esc(r.name||'이름 없음')}</strong><span>${esc(r.code)}<i>${when(r.at)}</i></span></div>
       <div class="act"><button class="no" data-x="${i}">거절</button><button class="yes" data-a="${i}">허락</button></div></div></div>`).join('')
       :'<div class="empty">없음</div>';
-    L.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const r=D.reqs[+b.dataset.a];openPer({mode:'add',no:r.no,code:r.code,name:r.name,until:addM(D.today,12),pick:12})});
+    L.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const r=D.reqs[+b.dataset.a];openPer({mode:'add',no:r.no,code:r.code,name:r.name,until:endOf(D.today,'m12'),pick:'m12'})});
     L.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{const r=D.reqs[+b.dataset.x];
       ask(esc(r.name||r.code)+' 거절','거절',()=>{setBusy(true);Bridge.reject(r.no)})});
   }else{
@@ -166,7 +168,7 @@ function render(){
       <div class="per ${end?'end':u.until?'':'inf'}">${end?'기간 끝남':u.until?kor(u.until,true)+'까지':'무기한'}</div></div></div>`}).join('')
       :'<div class="empty">없음</div>';
     L.querySelectorAll('.in[data-i]').forEach(el=>{const u=D.users[+el.dataset.i];
-      el.onclick=()=>{if(el._moved) return;openPer({mode:'edit',code:u.code,name:u.name,until:u.until,pick:-1})};swipe(el)});
+      el.onclick=()=>{if(el._moved) return;openPer({mode:'edit',code:u.code,name:u.name,until:u.until,pick:'-1'})};swipe(el)});
     L.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const u=D.users[+b.dataset.d];
       ask(esc(u.name||u.code)+' 해제','해제',()=>{setBusy(true);Bridge.remove(u.code)})});
   }
@@ -187,18 +189,18 @@ function closeAll(keep){document.querySelectorAll('.in[data-i]').forEach(e=>{if(
 
 function openPer(p){P=p;$('pName').innerHTML=(p.mode==='add'?'사용 허락':'사용자')+`<small>${esc(p.code)}</small>`;$('pNm').value=p.name||'';
   $('pOk').textContent=p.mode==='add'?'허락':'변경';$('pNo').textContent=p.mode==='add'?'취소':'해제';
-  $('dateIn').min=addM(D.today,0);$('dateIn').value=p.until||addM(D.today,12);
-  if(p.mode==='edit') p.pick=p.until?-1:0;
+  $('dateIn').min=D.today;$('dateIn').value=p.until||endOf(D.today,'m12');
+  if(p.mode==='edit') p.pick=p.until?'-1':'0';
   drawPer();$('pdim').classList.add('on')}
 function drawPer(){
   $('pChips').innerHTML=PER.map(([t,m])=>`<button class="chip ${P.pick===m?'on':''}" data-m="${m}">${t}</button>`).join('');
-  $('pChips').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{const m=+c.dataset.m;P.pick=m;
-    if(m>0) P.until=addM(D.today,m); else if(m===0) P.until=''; else P.until=$('dateIn').value;
-    if(m>0) $('dateIn').value=P.until; drawPer()});
-  $('dateIn').style.display=P.pick===-1?'block':'none';
+  $('pChips').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{const m=c.dataset.m;P.pick=m;
+    if(m==='0') P.until=''; else if(m==='-1') P.until=$('dateIn').value; else {P.until=endOf(D.today,m);$('dateIn').value=P.until}
+    drawPer()});
+  $('dateIn').style.display=P.pick==='-1'?'block':'none';
   $('till').textContent=P.until?kor(P.until)+'까지':'무기한'}
 $('dateIn').onchange=()=>{P.until=$('dateIn').value;drawPer()};
-$('pOk').onclick=()=>{if(busy||!P) return;if(P.pick===-1&&!P.until) return;const nm=$('pNm').value.trim();setBusy(true);
+$('pOk').onclick=()=>{if(busy||!P) return;if(P.pick==='-1'&&!P.until) return;const nm=$('pNm').value.trim();setBusy(true);
   if(P.mode==='add') Bridge.approve(P.no,P.code,nm,P.until); else Bridge.setUser(P.code,nm,P.until)};
 $('pNo').onclick=()=>{if(P&&P.mode==='edit'){const p=P;$('pdim').classList.remove('on');
     ask(esc(p.name||p.code)+' 해제','해제',()=>{setBusy(true);Bridge.remove(p.code)})} else $('pdim').classList.remove('on')};
