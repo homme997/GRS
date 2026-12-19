@@ -87,6 +87,10 @@ body.dark .notice h2{color:#FF5A6E}
 .lock.on{display:flex}
 .lock strong{display:block;font-size:18px;font-weight:800;margin-bottom:12px;white-space:nowrap}
 .lock span{display:block;font-size:26px;font-weight:800;color:var(--red);letter-spacing:2px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lock button:disabled{background:var(--field);color:var(--sub)}
+#rdim{z-index:30}
+.fld{width:100%;height:48px;border:0;background:var(--field);color:var(--text);border-radius:12px;padding:0 14px;font-size:16px;font-weight:600;font-family:inherit}
+.fld:focus{outline:2px solid var(--red)}
 .lock button{margin-top:20px;height:46px;padding:0 30px;border:0;border-radius:23px;background:var(--red);color:#fff;font-size:15px;font-weight:700;font-family:inherit}
 .dim{position:fixed;inset:0;background:rgba(10,5,5,.45);display:none;align-items:flex-end;z-index:10}
 .dim.on{display:flex}
@@ -136,7 +140,14 @@ body.dark .notice h2{color:#FF5A6E}
 <div class="dim center" id="ndim">
   <div class="notice"><h2 id="nT"></h2><p id="nB"></p><button class="ok" id="nok">확인</button></div>
 </div>
-<div class="lock" id="lock"><div><strong id="lockT">확인 중</strong><span id="lockC"></span><button id="retry">다시 시도</button></div></div>
+<div class="lock" id="lock"><div><strong id="lockT">확인 중</strong><span id="lockC"></span><button id="retry">다시 시도</button><button id="reqb">사용 신청</button></div></div>
+<div class="dim" id="rdim">
+  <div class="sheet">
+    <h2>사용 신청</h2>
+    <h3>이름</h3><input class="fld" id="rname" maxlength="20" autocomplete="off">
+    <div class="btns"><button class="del" id="rno">취소</button><button class="ok" id="rok">신청</button></div>
+  </div>
+</div>
 <div class="dim" id="cdim">
   <div class="sheet">
     <h2>모두 지울까요?</h2>
@@ -249,13 +260,24 @@ function onConfig(c){CFG=c;K=c.kinds;document.getElementById('lock').classList.r
     document.getElementById('nT').textContent=n.title||'공지';document.getElementById('nB').textContent=n.body||'';
     document.getElementById('ndim').classList.add('on');
     document.getElementById('nok').onclick=()=>{store.set('seenNotice',n.id);document.getElementById('ndim').classList.remove('on');};}}
-function onLock(kind,code){const L=document.getElementById('lock');L.classList.add('on');
-  document.getElementById('lockT').textContent=kind==='net'?'인터넷 연결 안 됨':'사용 허락이 필요합니다';
+function onLock(kind,code,pend){const L=document.getElementById('lock');L.classList.add('on');
+  document.getElementById('lockT').textContent=kind==='net'?'인터넷 연결 안 됨':kind==='exp'?'사용 기간이 끝났습니다':'사용 허락이 필요합니다';
   document.getElementById('lockC').textContent=kind==='net'?'':'기기번호 '+code;
-  document.getElementById('retry').style.display=kind==='net'?'':'none';}
+  document.getElementById('retry').style.display=kind==='net'?'':'none';
+  const R=document.getElementById('reqb');R.style.display=kind==='net'?'none':'';
+  R.disabled=!!pend;R.textContent=pend?'신청 완료':'사용 신청';}
+document.getElementById('reqb').onclick=()=>{const n=document.getElementById('rname');n.value=store.get('reqName','');
+  document.getElementById('rdim').classList.add('on');setTimeout(()=>n.focus(),200);};
+document.getElementById('rno').onclick=()=>document.getElementById('rdim').classList.remove('on');
+document.getElementById('rdim').onclick=e=>{if(e.target.id==='rdim') e.target.classList.remove('on');};
+document.getElementById('rok').onclick=()=>{const v=document.getElementById('rname').value.trim();if(!v) return;
+  store.set('reqName',v);const b=document.getElementById('rok');b.disabled=true;b.textContent='보내는 중';try{Bridge.request(v)}catch(e){onReq(false)}};
+function onReq(ok){const b=document.getElementById('rok');b.disabled=false;b.textContent='신청';
+  if(ok){document.getElementById('rdim').classList.remove('on');const R=document.getElementById('reqb');R.disabled=true;R.textContent='신청 완료';}
+  else{b.textContent='다시 신청';}}
 document.getElementById('retry').onclick=()=>{document.getElementById('lockT').textContent='확인 중';try{Bridge.load()}catch(e){}};
 document.getElementById('upd').onclick=()=>{if(CFG&&CFG.appNew) try{Bridge.openUpdate()}catch(e){}};
-if(window.Bridge){onLock('net','');document.getElementById('lockT').textContent='확인 중';Bridge.load();}
+if(window.Bridge){onLock('net','',false);document.getElementById('lockT').textContent='확인 중';Bridge.load();}
 </script>
 </body>
 </html>

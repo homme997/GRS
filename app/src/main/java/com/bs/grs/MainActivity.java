@@ -129,6 +129,37 @@ public class MainActivity extends Activity {
 
     private void js(String code) { runOnUiThread(() -> web.evaluateJavascript(code, null)); }
 
+    private static final String API = "https://api.github.com/repos/homme997/GRS/issues";
+    private String reqTok = "";
+
+    private static String readAll(InputStream in) throws Exception {
+        ByteArrayOutputStream o = new ByteArrayOutputStream();
+        byte[] buf = new byte[8192]; int n; while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
+        return o.toString("UTF-8");
+    }
+
+    // 서버 시간 기준 오늘 날짜 (폰 날짜를 바꿔도 소용없게)
+    private static String today(long ms) {
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US);
+        f.setTimeZone(java.util.TimeZone.getTimeZone("Asia/Seoul"));
+        return f.format(new java.util.Date(ms > 0 ? ms : System.currentTimeMillis()));
+    }
+
+    // 이 기기로 올린 신청이 아직 처리 전인지
+    private boolean pending(String code) {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(API + "?state=open&per_page=100&t=" + System.currentTimeMillis()).openConnection();
+            c.setConnectTimeout(8000); c.setReadTimeout(8000); c.setUseCaches(false);
+            if (reqTok.length() > 0) c.setRequestProperty("Authorization", "Bearer " + reqTok);
+            c.setRequestProperty("Accept", "application/vnd.github+json");
+            if (c.getResponseCode() != 200) return false;
+            org.json.JSONArray a = new org.json.JSONArray(readAll(c.getInputStream()));
+            for (int i = 0; i < a.length(); i++)
+                if (("사용신청 " + code).equals(a.getJSONObject(i).optString("title"))) return true;
+        } catch (Exception e) { }
+        return false;
+    }
+
     // 켤 때마다 설정(단가, 허락 목록, 최신 버전)을 받아 확인. 인터넷이 안 되면 사용 불가
     private void loadConfig() {
         new Thread(() -> {
@@ -138,30 +169,67 @@ public class MainActivity extends Activity {
                 c.setConnectTimeout(8000); c.setReadTimeout(8000); c.setUseCaches(false);
                 c.setRequestProperty("Cache-Control", "no-cache");
                 if (c.getResponseCode() != 200) throw new Exception("http");
-                InputStream in = c.getInputStream(); ByteArrayOutputStream o = new ByteArrayOutputStream();
-                byte[] buf = new byte[8192]; int n; while ((n = in.read(buf)) > 0) o.write(buf, 0, n);
-                byte[] raw = Base64.decode(o.toString("UTF-8").trim(), Base64.DEFAULT);
+                long now = c.getHeaderFieldDate("Date", 0);
+                byte[] raw = Base64.decode(readAll(c.getInputStream()).trim(), Base64.DEFAULT);
                 byte[] key = Base64.decode(BuildConfig.GRS_KEY, Base64.DEFAULT);
                 Cipher ci = Cipher.getInstance("AES/GCM/NoPadding");
                 ci.init(Cipher.DECRYPT_MODE, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, raw, 0, 12));
                 String json = new String(ci.doFinal(raw, 12, raw.length - 12), StandardCharsets.UTF_8);
                 JSONObject cfg = new JSONObject(json);
+                reqTok = cfg.optString("req", "");
                 JSONObject allow = cfg.optJSONObject("allow");
-                boolean ok = cfg.optBoolean("allowAll", false) || (allow != null && allow.has(code));
-                if (!ok) { js("onLock('deny'," + JSONObject.quote(code) + ")"); return; }
+                String state = "deny";
+                if (cfg.optBoolean("allowAll", false)) state = "ok";
+                else if (allow != null && allow.has(code)) {
+                    JSONObject e = allow.optJSONObject(code);
+                    String until = e == null ? "" : e.optString("until", "");
+                    state = (until.length() == 0 || today(now).compareTo(until) <= 0) ? "ok" : "exp";
+                }
+                if (!state.equals("ok")) {
+                    boolean p = pending(code);
+                    js("onLock('" + state + "'," + JSONObject.quote(code) + "," + p + ")");
+                    return;
+                }
                 int latest = cfg.getJSONObject("ver").optInt("app", 0);
                 cfg.put("appNew", latest > BuildConfig.VERSION_CODE);
-                cfg.remove("allow");
+                cfg.remove("allow"); cfg.remove("req");
                 js("onConfig(" + cfg.toString() + ")");
             } catch (Exception e) {
-                js("onLock('net','')");
+                js("onLock('net','',false)");
             }
+        }).start();
+    }
+
+    // 사용 신청을 저장소 신청함(Issues)에 올림
+    private void sendRequest(String name) {
+        new Thread(() -> {
+            boolean ok = false;
+            try {
+                String code = deviceCode();
+                JSONObject body = new JSONObject();
+                body.put("title", "사용신청 " + code);
+                JSONObject info = new JSONObject();
+                info.put("name", name); info.put("code", code); info.put("model", Build.MODEL);
+                body.put("body", info.toString());
+                HttpURLConnection c = (HttpURLConnection) new URL(API).openConnection();
+                c.setConnectTimeout(8000); c.setReadTimeout(8000);
+                c.setRequestMethod("POST"); c.setDoOutput(true);
+                c.setRequestProperty("Authorization", "Bearer " + reqTok);
+                c.setRequestProperty("Accept", "application/vnd.github+json");
+                c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
+                c.getOutputStream().write(body.toString().getBytes(StandardCharsets.UTF_8));
+                ok = c.getResponseCode() == 201;
+            } catch (Exception e) { }
+            js("onReq(" + ok + ")");
         }).start();
     }
 
     public class Bridge {
         @JavascriptInterface
         public void load() { loadConfig(); }
+
+        @JavascriptInterface
+        public void request(String name) { sendRequest(name); }
 
         @JavascriptInterface
         public void openUpdate() {

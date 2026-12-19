@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>관리자 관리모드</title>
+<style>
+@font-face{font-family:"Pretendard";src:url("PretendardVariable.woff2") format("woff2");font-weight:100 900}
+:root{
+  --red:#C8102E;--bg:#F5F3F3;--card:#FFFFFF;--line:#ECE7E7;--text:#1A1717;--sub:#938A8A;--field:#F4F1F1;
+  --shadow:0 10px 30px rgba(60,10,20,.14);--hot:#C8102E;
+}
+body.dark{--bg:#121010;--card:#1D1A1A;--line:#2A2626;--text:#F3EFEF;--sub:#8F8686;--field:#262222;--shadow:0 10px 30px rgba(0,0,0,.5);--hot:#FF5A6E}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{font-family:"Pretendard",system-ui,sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column;overflow:hidden;font-size:14px;letter-spacing:-.2px}
+header{background:linear-gradient(135deg,#D3122F 0%,#A50D25 100%);color:#fff;display:flex;align-items:center;padding:14px 10px 16px 18px;flex:none}
+header .ttl{flex:1;min-width:0}
+header h1{font-size:20px;font-weight:800;letter-spacing:-.4px;white-space:nowrap;line-height:1.15}
+header .bs{display:block;font-size:11px;font-weight:500;opacity:.7;white-space:nowrap;margin-top:3px}
+.iconbtn{background:none;border:0;color:#fff;width:40px;height:40px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.iconbtn:active{background:rgba(255,255,255,.15)}
+.iconbtn svg{width:21px;height:21px}
+.iconbtn.spin svg{animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.seg{display:flex;margin:14px 14px 0;background:var(--field);border-radius:14px;padding:4px;flex:none}
+.seg button{flex:1;height:40px;border:0;border-radius:11px;background:none;color:var(--sub);font-size:15px;font-weight:700;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
+.seg button.on{background:var(--card);color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.seg b{min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--line);color:var(--sub);font-size:12px;line-height:20px;font-weight:800}
+.seg b.hot{background:var(--red);color:#fff}
+main{flex:1;overflow-y:auto;padding:12px 14px 24px}
+.list{background:var(--card);border-radius:18px;box-shadow:var(--shadow);overflow:hidden}
+.rw{position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
+.rw:last-child{border-bottom:0}
+.rw .sw{position:absolute;top:0;right:0;bottom:0;width:84px;border:0;background:var(--red);color:#fff;font-size:14px;font-weight:700;font-family:inherit;visibility:hidden}
+.in{position:relative;background:var(--card);display:flex;align-items:center;gap:10px;padding:14px 14px 14px 16px;transition:transform .2s}
+.who{flex:1;min-width:0}
+.who strong{display:block;font-size:16px;font-weight:800;white-space:nowrap;overflow:hidden}
+.who span{display:block;margin-top:3px;font-size:12.5px;color:var(--sub);font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.who span i{font-style:normal;margin-left:10px}
+.act{display:flex;gap:6px;flex:none}
+.act button{height:36px;padding:0 14px;border:0;border-radius:18px;font-size:14px;font-weight:700;font-family:inherit;white-space:nowrap}
+.act .no{background:var(--field);color:var(--sub)}
+.act .yes{background:var(--red);color:#fff}
+.per{flex:none;text-align:right;font-size:13px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.per.end{color:var(--hot)}
+.per.inf{color:var(--sub)}
+.empty{padding:28px 0;text-align:center;color:var(--sub);font-weight:600}
+.dim{position:fixed;inset:0;background:rgba(10,5,5,.45);display:none;align-items:flex-end;z-index:10}
+.dim.on{display:flex}
+.sheet{background:var(--card);width:100%;border-radius:22px 22px 0 0;padding:10px 16px 16px;max-height:85%;overflow-y:auto}
+.sheet::before{content:'';display:block;width:38px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 14px}
+.sheet h2{font-size:17px;font-weight:800;white-space:nowrap}
+.sheet h2 small{font-size:13px;color:var(--sub);font-weight:600;margin-left:8px}
+.sheet h3{font-size:12px;color:var(--sub);font-weight:700;margin:16px 0 8px}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.chip{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:20px;padding:8px 13px;font-size:13.5px;font-weight:600;font-family:inherit;white-space:nowrap}
+.chip.on{background:var(--red);border-color:var(--red);color:#fff}
+.fld{width:100%;height:48px;border:0;background:var(--field);color:var(--text);border-radius:12px;padding:0 14px;font-size:16px;font-weight:600;font-family:inherit}
+.fld:focus{outline:2px solid var(--red)}
+#dateIn{margin-top:10px;display:none}
+.till{margin-top:12px;font-size:14px;font-weight:700;color:var(--hot);white-space:nowrap}
+.btns{display:flex;gap:8px;margin-top:20px}
+.btns button{flex:1;height:48px;border-radius:14px;border:0;font-size:15px;font-weight:700;font-family:inherit}
+.ok{background:var(--red);color:#fff}
+.ok:disabled{opacity:.5}
+.del{background:var(--field);color:var(--sub);flex:0 0 96px!important}
+.cover{position:fixed;inset:0;background:var(--bg);z-index:20;display:none;align-items:center;justify-content:center;padding:28px}
+.cover.on{display:flex}
+.box{width:100%;max-width:420px}
+.box h2{font-size:20px;font-weight:800;margin-bottom:18px;text-align:center}
+.box h3{font-size:12px;color:var(--sub);font-weight:700;margin:14px 0 8px}
+.box .ok{width:100%;height:50px;margin-top:22px;border:0;border-radius:14px;font-size:16px;font-weight:700;font-family:inherit}
+.err{margin-top:12px;text-align:center;color:var(--hot);font-weight:700;min-height:18px;white-space:nowrap}
+.toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:rgba(30,26,26,.92);color:#fff;padding:11px 18px;border-radius:22px;font-size:14px;font-weight:700;opacity:0;transition:.25s;z-index:40;white-space:nowrap;pointer-events:none}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<header>
+  <div class="ttl"><h1>관리자 관리모드</h1><span class="bs">한결/경안 김차장</span></div>
+  <button class="iconbtn" id="ref" aria-label="새로고침"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
+</header>
+<div class="seg"><button id="tReq" class="on">신청<b id="nReq">0</b></button><button id="tUse">사용 중<b id="nUse">0</b></button></div>
+<main><div class="list" id="list"></div></main>
+
+<div class="dim" id="pdim">
+  <div class="sheet">
+    <h2 id="pName"></h2>
+    <h3>사용 기간</h3>
+    <div class="chips" id="pChips"></div>
+    <input type="date" class="fld" id="dateIn">
+    <div class="till" id="till"></div>
+    <div class="btns"><button class="del" id="pNo">취소</button><button class="ok" id="pOk">허락</button></div>
+  </div>
+</div>
+
+<div class="dim" id="xdim">
+  <div class="sheet">
+    <h2 id="xT"></h2>
+    <div class="btns"><button class="del" id="xNo">취소</button><button class="ok" id="xOk"></button></div>
+  </div>
+</div>
+
+<div class="cover" id="tok">
+  <div class="box">
+    <h2>토큰 등록</h2>
+    <h3>관리 토큰</h3><input class="fld" id="tA" type="password" autocomplete="off">
+    <h3>신청 토큰</h3><input class="fld" id="tQ" type="password" autocomplete="off">
+    <button class="ok" id="tOk">등록</button>
+    <div class="err" id="tErr"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+let D={reqs:[],users:[],today:''}, tab='req', P=null, busy=false;
+const PER=[['1개월',1],['3개월',3],['6개월',6],['1년',12],['무기한',0],['날짜 지정',-1]];
+
+function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function addM(t,m){const [y,mo,da]=t.split('-').map(Number);const d=new Date(y,mo-1+m,1);
+  const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(da,last));return ymd(d)}
+function kor(s,short){if(!s) return '무기한';const [y,m,d]=s.split('-').map(Number);return (short?String(y).slice(2):y)+'년 '+m+'월 '+d+'일'}
+function when(iso){const d=new Date(iso);return (d.getMonth()+1)+'월 '+d.getDate()+'일'}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),1800)}
+function setBusy(b){busy=b;$('ref').classList.toggle('spin',b);$('pOk').disabled=b;$('xOk').disabled=b}
+
+// 한 줄에 안 들어가면 글자를 줄임
+function fit(el,min){el.style.fontSize='';let f=parseFloat(getComputedStyle(el).fontSize);
+  while(el.scrollWidth>el.clientWidth&&f>min){f-=.5;el.style.fontSize=f+'px'}}
+
+function render(){
+  $('nReq').textContent=D.reqs.length;$('nReq').classList.toggle('hot',D.reqs.length>0);
+  $('nUse').textContent=D.users.length;
+  $('tReq').classList.toggle('on',tab==='req');$('tUse').classList.toggle('on',tab==='use');
+  const L=$('list');
+  if(tab==='req'){
+    L.innerHTML=D.reqs.length?D.reqs.map((r,i)=>`<div class="rw"><div class="in">
+      <div class="who"><strong>${esc(r.name||'이름 없음')}</strong><span>${esc(r.code)}<i>${when(r.at)}</i></span></div>
+      <div class="act"><button class="no" data-x="${i}">거절</button><button class="yes" data-a="${i}">허락</button></div></div></div>`).join('')
+      :'<div class="empty">없음</div>';
+    L.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const r=D.reqs[+b.dataset.a];openPer({mode:'add',no:r.no,code:r.code,name:r.name,until:addM(D.today,12),pick:12})});
+    L.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{const r=D.reqs[+b.dataset.x];
+      ask(esc(r.name||r.code)+' 거절','거절',()=>{setBusy(true);Bridge.reject(r.no)})});
+  }else{
+    L.innerHTML=D.users.length?D.users.map((u,i)=>{const end=u.until&&D.today>u.until;
+      return `<div class="rw"><button class="sw" data-d="${i}">해제</button><div class="in" data-i="${i}">
+      <div class="who"><strong>${esc(u.name||'이름 없음')}</strong><span>${esc(u.code)}</span></div>
+      <div class="per ${end?'end':u.until?'':'inf'}">${end?'기간 끝남':u.until?kor(u.until,true)+'까지':'무기한'}</div></div></div>`}).join('')
+      :'<div class="empty">없음</div>';
+    L.querySelectorAll('.in[data-i]').forEach(el=>{const u=D.users[+el.dataset.i];
+      el.onclick=()=>{if(el._moved) return;openPer({mode:'edit',code:u.code,name:u.name,until:u.until,pick:-1})};swipe(el)});
+    L.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const u=D.users[+b.dataset.d];
+      ask(esc(u.name||u.code)+' 해제','해제',()=>{setBusy(true);Bridge.remove(u.code)})});
+  }
+  L.querySelectorAll('.who strong').forEach(e=>fit(e,12));
+}
+
+// 왼쪽으로 밀면 해제 버튼
+function swipe(el){let x0=0,y0=0,dx=0,on=false,open=false;const sw=el.parentNode.querySelector('.sw');
+  el.addEventListener('touchstart',e=>{x0=e.touches[0].clientX;y0=e.touches[0].clientY;dx=0;on=false;el._moved=false;el.style.transition='none'},{passive:true});
+  el.addEventListener('touchmove',e=>{const mx=e.touches[0].clientX-x0,my=e.touches[0].clientY-y0;
+    if(!on&&Math.abs(mx)>10&&Math.abs(mx)>Math.abs(my)){on=true;el._moved=true;closeAll(el)}
+    if(on){dx=Math.max(-84,Math.min(0,mx+(open?-84:0)));sw.style.visibility='visible';el.style.transform=`translateX(${dx}px)`}},{passive:true});
+  el.addEventListener('touchend',()=>{el.style.transition='';if(!on) return;open=dx<-42;
+    el.style.transform=open?'translateX(-84px)':'';if(!open) setTimeout(()=>sw.style.visibility='hidden',200);
+    setTimeout(()=>el._moved=false,50)});
+  el._close=()=>{open=false;el.style.transform='';setTimeout(()=>sw.style.visibility='hidden',200)}}
+function closeAll(keep){document.querySelectorAll('.in[data-i]').forEach(e=>{if(e!==keep&&e._close) e._close()})}
+
+function openPer(p){P=p;$('pName').innerHTML=esc(p.name||'이름 없음')+`<small>${esc(p.code)}</small>`;
+  $('pOk').textContent=p.mode==='add'?'허락':'변경';$('pNo').textContent=p.mode==='add'?'취소':'해제';
+  $('dateIn').min=addM(D.today,0);$('dateIn').value=p.until||addM(D.today,12);
+  if(p.mode==='edit') p.pick=p.until?-1:0;
+  drawPer();$('pdim').classList.add('on')}
+function drawPer(){
+  $('pChips').innerHTML=PER.map(([t,m])=>`<button class="chip ${P.pick===m?'on':''}" data-m="${m}">${t}</button>`).join('');
+  $('pChips').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{const m=+c.dataset.m;P.pick=m;
+    if(m>0) P.until=addM(D.today,m); else if(m===0) P.until=''; else P.until=$('dateIn').value;
+    if(m>0) $('dateIn').value=P.until; drawPer()});
+  $('dateIn').style.display=P.pick===-1?'block':'none';
+  $('till').textContent=P.until?kor(P.until)+'까지':'무기한'}
+$('dateIn').onchange=()=>{P.until=$('dateIn').value;drawPer()};
+$('pOk').onclick=()=>{if(busy||!P) return;if(P.pick===-1&&!P.until) return;setBusy(true);
+  if(P.mode==='add') Bridge.approve(P.no,P.code,P.name||'',P.until); else Bridge.setUntil(P.code,P.until)};
+$('pNo').onclick=()=>{if(P&&P.mode==='edit'){const p=P;$('pdim').classList.remove('on');
+    ask(esc(p.name||p.code)+' 해제','해제',()=>{setBusy(true);Bridge.remove(p.code)})} else $('pdim').classList.remove('on')};
+
+let xFn=null;
+function ask(t,btn,fn){$('xT').innerHTML=t;$('xOk').textContent=btn;xFn=fn;$('xdim').classList.add('on')}
+$('xOk').onclick=()=>{if(busy) return;$('xdim').classList.remove('on');xFn&&xFn()};
+$('xNo').onclick=()=>$('xdim').classList.remove('on');
+document.querySelectorAll('.dim').forEach(d=>d.onclick=e=>{if(e.target===d) d.classList.remove('on')});
+
+$('tReq').onclick=()=>{tab='req';render()};
+$('tUse').onclick=()=>{tab='use';render()};
+$('ref').onclick=()=>{if(busy) return;setBusy(true);Bridge.refresh()};
+
+$('tOk').onclick=()=>{const a=$('tA').value.trim(),q=$('tQ').value.trim();if(!a||!q) return;
+  $('tErr').textContent='';$('tOk').disabled=true;$('tOk').textContent='확인 중';Bridge.register(a,q)};
+
+function onData(d){D=d;setBusy(false);$('pdim').classList.remove('on');
+  $('tok').classList.remove('on');$('tOk').disabled=false;$('tOk').textContent='등록';render()}
+function onDone(m){toast(m)}
+function onFail(k){setBusy(false);$('tOk').disabled=false;$('tOk').textContent='등록';
+  if(k==='tok'){$('tok').classList.add('on');$('tErr').textContent='토큰을 확인해 주세요'}
+  else if($('tok').classList.contains('on')) $('tErr').textContent='인터넷 연결 안 됨';
+  else toast('인터넷 연결 안 됨')}
+
+try{if(Bridge.sysDark()){document.body.classList.add('dark');Bridge.setDark(true)}}catch(e){}
+render();
+if(window.Bridge){if(Bridge.hasToken()){setBusy(true);Bridge.refresh()} else $('tok').classList.add('on')}
+</script>
+</body>
+</html>
