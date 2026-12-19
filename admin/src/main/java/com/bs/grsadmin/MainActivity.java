@@ -227,6 +227,8 @@ public class MainActivity extends Activity {
         }
         JSONObject d = new JSONObject();
         d.put("reqs", reqs); d.put("users", users); d.put("today", today(serverNow));
+        JSONObject n = cfg.optJSONObject("notice");
+        d.put("notice", n == null ? new JSONObject().put("id", 0).put("title", "").put("body", "") : n);
         js("onData(" + d.toString() + ")");
     }
 
@@ -304,16 +306,34 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void setUntil(String code, String until) {
+        public void setUser(String code, String name, String until) {
             run(() -> {
                 try {
                     String t = tok(); pullConfig(t);
-                    JSONObject allow = cfg.getJSONObject("allow");
-                    Object v = allow.opt(code);
-                    JSONObject u = v instanceof JSONObject ? (JSONObject) v : new JSONObject().put("name", v == null ? "" : String.valueOf(v));
-                    u.put("until", until); allow.put(code, u);
-                    pushConfig(t, "사용 기간 변경 " + code);
-                    sendData(t); js("onDone('기간을 바꿨습니다')");
+                    JSONObject u = new JSONObject(); u.put("name", name); u.put("until", until);
+                    cfg.getJSONObject("allow").put(code, u);
+                    pushConfig(t, "사용자 변경 " + code);
+                    sendData(t); js("onDone('바꿨습니다')");
+                } catch (Exception e) { fail(e); }
+            });
+        }
+
+        // 공지: 번호를 하나 올려서 모든 폰에 한 번씩 뜨게 함. 내용이 비면 공지 내림
+        @JavascriptInterface
+        public void setNotice(String title, String body) {
+            run(() -> {
+                try {
+                    String t = tok(); pullConfig(t);
+                    JSONObject old = cfg.optJSONObject("notice");
+                    int id = old == null ? 0 : old.optInt("id", 0);
+                    int last = old == null ? 0 : old.optInt("last", id);
+                    JSONObject n = new JSONObject();
+                    boolean off = title.trim().isEmpty() && body.trim().isEmpty();
+                    if (off) { n.put("id", 0); n.put("last", Math.max(last, id)); n.put("title", ""); n.put("body", ""); }
+                    else { int nid = Math.max(last, id) + 1; n.put("id", nid); n.put("last", nid); n.put("title", title.trim()); n.put("body", body.trim()); }
+                    cfg.put("notice", n);
+                    pushConfig(t, off ? "공지 내림" : "공지 띄움");
+                    sendData(t); js("onDone('" + (off ? "공지를 내렸습니다" : "공지를 띄웠습니다") + "')");
                 } catch (Exception e) { fail(e); }
             });
         }
