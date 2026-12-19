@@ -1,6 +1,7 @@
 package com.bs.grs;
 
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.provider.Settings;
@@ -92,6 +93,9 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "Bridge");
         web.loadUrl("file:///android_asset/index.html");
         applyBars();
+        android.content.IntentFilter f = new android.content.IntentFilter(UPD_ACTION);
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(updRx, f, Context.RECEIVER_NOT_EXPORTED);
+        else registerReceiver(updRx, f);
     }
 
     private void setH(View v, int h) {
@@ -224,6 +228,86 @@ public class MainActivity extends Activity {
         }).start();
     }
 
+    // 업데이트: 앱 안에서 받아 바로 설치 창을 띄움 (설치 버튼만 누르면 됨)
+    private boolean waitPerm = false, updating = false;
+
+    private void startUpdate() {
+        if (updating) return;
+        if (!getPackageManager().canRequestPackageInstalls()) {
+            // 처음 한 번: 이 앱에서 설치하는 것을 허용하는 화면으로
+            waitPerm = true;
+            startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+            return;
+        }
+        updating = true;
+        js("onUpd(0)");
+        new Thread(() -> {
+            android.content.pm.PackageInstaller.Session ses = null;
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL(APK_URL).openConnection();
+                c.setInstanceFollowRedirects(true);
+                c.setConnectTimeout(10000); c.setReadTimeout(20000);
+                if (c.getResponseCode() != 200) throw new Exception("http");
+                long total = c.getContentLengthLong();
+                android.content.pm.PackageInstaller pi = getPackageManager().getPackageInstaller();
+                android.content.pm.PackageInstaller.SessionParams sp =
+                        new android.content.pm.PackageInstaller.SessionParams(android.content.pm.PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                sp.setAppPackageName(getPackageName());
+                int id = pi.createSession(sp);
+                ses = pi.openSession(id);
+                InputStream in = c.getInputStream();
+                java.io.OutputStream out = ses.openWrite("grs.apk", 0, total > 0 ? total : -1);
+                byte[] buf = new byte[65536]; int n; long got = 0; int last = -1;
+                while ((n = in.read(buf)) > 0) {
+                    out.write(buf, 0, n); got += n;
+                    int pct = total > 0 ? (int) (got * 100 / total) : 0;
+                    if (pct != last) { last = pct; js("onUpd(" + pct + ")"); }
+                }
+                ses.fsync(out); out.close(); in.close();
+                Intent cb = new Intent(UPD_ACTION).setPackage(getPackageName());
+                int fl = android.app.PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? android.app.PendingIntent.FLAG_MUTABLE : 0);
+                android.app.PendingIntent pin = android.app.PendingIntent.getBroadcast(this, 0, cb, fl);
+                ses.commit(pin.getIntentSender());
+                ses.close();
+            } catch (Exception e) {
+                if (ses != null) try { ses.abandon(); } catch (Exception x) { }
+                updating = false;
+                js("onUpd(-1)");
+            }
+        }).start();
+    }
+
+    private static final String UPD_ACTION = "com.bs.grs.UPDATE";
+    private final android.content.BroadcastReceiver updRx = new android.content.BroadcastReceiver() {
+        @Override
+        public void onReceive(android.content.Context ctx, Intent it) {
+            int st = it.getIntExtra(android.content.pm.PackageInstaller.EXTRA_STATUS, -999);
+            if (st == android.content.pm.PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                Intent confirm = it.getParcelableExtra(Intent.EXTRA_INTENT);
+                if (confirm != null) { confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(confirm); }
+                js("onUpd(100)");
+            } else if (st != android.content.pm.PackageInstaller.STATUS_SUCCESS) {
+                updating = false;
+                js("onUpd(-1)");
+            }
+        }
+    };
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (waitPerm) {
+            waitPerm = false;
+            if (getPackageManager().canRequestPackageInstalls()) startUpdate();
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        try { unregisterReceiver(updRx); } catch (Exception e) { }
+        super.onDestroy();
+    }
+
     public class Bridge {
         @JavascriptInterface
         public void load() { loadConfig(); }
@@ -232,9 +316,7 @@ public class MainActivity extends Activity {
         public void request(String name) { sendRequest(name); }
 
         @JavascriptInterface
-        public void openUpdate() {
-            runOnUiThread(() -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(APK_URL))));
-        }
+        public void openUpdate() { runOnUiThread(MainActivity.this::startUpdate); }
 
         @JavascriptInterface
         public void setDark(boolean d) {

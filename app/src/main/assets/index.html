@@ -282,7 +282,12 @@ function onReq(ok){const b=document.getElementById('rok');b.disabled=false;b.tex
   if(ok){document.getElementById('rdim').classList.remove('on');const R=document.getElementById('reqb');R.disabled=true;R.textContent='신청 완료';}
   else{b.textContent='다시 신청';}}
 document.getElementById('retry').onclick=()=>{document.getElementById('lockT').textContent='확인 중';try{Bridge.load()}catch(e){}};
-document.getElementById('upd').onclick=()=>{if(CFG&&CFG.appNew) try{Bridge.openUpdate()}catch(e){}};
+document.getElementById('upd').onclick=()=>{if(CFG&&CFG.appNew&&!UPD) try{Bridge.openUpdate()}catch(e){}};
+// 업데이트 받는 동안 글자에 진행률 표시
+let UPD=false;
+function onUpd(p){const u=document.getElementById('upd');
+  if(p<0||p>=100){UPD=false;u.textContent='업데이트';return}
+  UPD=true;u.textContent='받는 중 '+p+'%';}
 // 목록 맨 위에서 아래로 끌어당기면 새로고침
 (function(){const sc=document.querySelector('main'),P=document.getElementById('ptr');let y0=null,x0=0,d=0,on=false,run=false;
   function place(h){const t=sc.getBoundingClientRect().top;P.style.top=t+'px';P.style.transform=`translateY(${h-44}px) rotate(${h*5}deg)`;P.style.opacity=Math.min(1,h/50)}
