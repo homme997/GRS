@@ -76,6 +76,11 @@ main{flex:1;overflow-y:auto;padding:12px 14px 24px}
 .box h3{font-size:12px;color:var(--sub);font-weight:700;margin:14px 0 8px}
 .box .ok{width:100%;height:50px;margin-top:22px;border:0;border-radius:14px;font-size:16px;font-weight:700;font-family:inherit}
 .err{margin-top:12px;text-align:center;color:var(--hot);font-weight:700;min-height:18px;white-space:nowrap}
+#ptr{position:fixed;left:50%;top:0;width:40px;height:40px;margin-left:-20px;border-radius:50%;background:var(--card);box-shadow:0 4px 14px rgba(0,0,0,.18);
+  display:flex;align-items:center;justify-content:center;opacity:0;z-index:5;pointer-events:none;color:#C8102E}
+#ptr svg{width:22px;height:22px}
+#ptr.spin svg{animation:ptrs .8s linear infinite}
+@keyframes ptrs{to{transform:rotate(360deg)}}
 .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:rgba(30,26,26,.92);color:#fff;padding:11px 18px;border-radius:22px;font-size:14px;font-weight:700;opacity:0;transition:.25s;z-index:40;white-space:nowrap;pointer-events:none}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 </style>
@@ -127,6 +132,8 @@ main{flex:1;overflow-y:auto;padding:12px 14px 24px}
   </div>
 </div>
 <div class="toast" id="toast"></div>
+<div id="ptr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></div>
+
 
 <script>
 const $=id=>document.getElementById(id);
@@ -231,6 +238,18 @@ function onFail(k){setBusy(false);$('tOk').disabled=false;$('tOk').textContent='
   else if($('tok').classList.contains('on')) $('tErr').textContent='인터넷 연결 안 됨';
   else toast('인터넷 연결 안 됨')}
 
+// 목록 맨 위에서 아래로 끌어당기면 새로고침
+(function(){const sc=document.querySelector('main'),P=document.getElementById('ptr');let y0=null,x0=0,d=0,on=false,run=false;
+  function place(h){const t=sc.getBoundingClientRect().top;P.style.top=t+'px';P.style.transform=`translateY(${h-44}px) rotate(${h*5}deg)`;P.style.opacity=Math.min(1,h/50)}
+  sc.addEventListener('touchstart',e=>{if(run||sc.scrollTop>0){y0=null;return}y0=e.touches[0].clientY;x0=e.touches[0].clientX;d=0;on=false},{passive:true});
+  sc.addEventListener('touchmove',e=>{if(y0===null) return;const dy=e.touches[0].clientY-y0,dx=e.touches[0].clientX-x0;
+    if(!on){if(Math.abs(dx)>Math.abs(dy)||dy<8){if(Math.abs(dx)>10||dy<-8) y0=null;return}on=true;P.style.transition='none'}
+    d=Math.min(dy*.5,90);place(d)},{passive:true});
+  sc.addEventListener('touchend',()=>{if(y0===null||!on){y0=null;return}y0=null;P.style.transition='transform .2s,opacity .2s';
+    if(d>=60){run=true;place(64);P.classList.add('spin');PTR_GO()}else place(0)});
+  window.ptrDone=function(){if(!run) return;run=false;P.classList.remove('spin');P.style.transition='transform .2s,opacity .2s';place(0)};})();
+function PTR_GO(){if(busy){ptrDone();return}setBusy(true);Bridge.refresh()}
+const _sb=setBusy;setBusy=function(b){_sb(b);if(!b) ptrDone()};
 try{if(Bridge.sysDark()){document.body.classList.add('dark');Bridge.setDark(true)}}catch(e){}
 render();
 if(window.Bridge){if(Bridge.hasToken()){setBusy(true);Bridge.refresh()} else $('tok').classList.add('on')}

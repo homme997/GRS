@@ -111,6 +111,11 @@ body.dark .notice h2{color:#FF5A6E}
 .btns button{flex:1;height:48px;border-radius:14px;border:0;font-size:15px;font-weight:700;font-family:inherit}
 .ok{background:var(--red);color:#fff}
 .del{background:var(--field);color:var(--sub);flex:0 0 96px!important}
+#ptr{position:fixed;left:50%;top:0;width:40px;height:40px;margin-left:-20px;border-radius:50%;background:var(--card);box-shadow:0 4px 14px rgba(0,0,0,.18);
+  display:flex;align-items:center;justify-content:center;opacity:0;z-index:5;pointer-events:none;color:#C8102E}
+#ptr svg{width:22px;height:22px}
+#ptr.spin svg{animation:ptrs .8s linear infinite}
+@keyframes ptrs{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -140,6 +145,7 @@ body.dark .notice h2{color:#FF5A6E}
 <div class="dim center" id="ndim">
   <div class="notice"><h2 id="nT"></h2><p id="nB"></p><button class="ok" id="nok">확인</button></div>
 </div>
+<div id="ptr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></div>
 <div class="lock" id="lock"><div><strong id="lockT">확인 중</strong><span id="lockC"></span><button id="retry">다시 시도</button><button id="reqb">사용 신청</button></div></div>
 <div class="dim" id="rdim">
   <div class="sheet">
@@ -277,6 +283,19 @@ function onReq(ok){const b=document.getElementById('rok');b.disabled=false;b.tex
   else{b.textContent='다시 신청';}}
 document.getElementById('retry').onclick=()=>{document.getElementById('lockT').textContent='확인 중';try{Bridge.load()}catch(e){}};
 document.getElementById('upd').onclick=()=>{if(CFG&&CFG.appNew) try{Bridge.openUpdate()}catch(e){}};
+// 목록 맨 위에서 아래로 끌어당기면 새로고침
+(function(){const sc=document.querySelector('main'),P=document.getElementById('ptr');let y0=null,x0=0,d=0,on=false,run=false;
+  function place(h){const t=sc.getBoundingClientRect().top;P.style.top=t+'px';P.style.transform=`translateY(${h-44}px) rotate(${h*5}deg)`;P.style.opacity=Math.min(1,h/50)}
+  sc.addEventListener('touchstart',e=>{if(run||sc.scrollTop>0){y0=null;return}y0=e.touches[0].clientY;x0=e.touches[0].clientX;d=0;on=false},{passive:true});
+  sc.addEventListener('touchmove',e=>{if(y0===null) return;const dy=e.touches[0].clientY-y0,dx=e.touches[0].clientX-x0;
+    if(!on){if(Math.abs(dx)>Math.abs(dy)||dy<8){if(Math.abs(dx)>10||dy<-8) y0=null;return}on=true;P.style.transition='none'}
+    d=Math.min(dy*.5,90);place(d)},{passive:true});
+  sc.addEventListener('touchend',()=>{if(y0===null||!on){y0=null;return}y0=null;P.style.transition='transform .2s,opacity .2s';
+    if(d>=60){run=true;place(64);P.classList.add('spin');PTR_GO()}else place(0)});
+  window.ptrDone=function(){if(!run) return;run=false;P.classList.remove('spin');P.style.transition='transform .2s,opacity .2s';place(0)};})();
+function PTR_GO(){try{Bridge.load()}catch(e){ptrDone()}}
+const _oc=onConfig;onConfig=function(c){ptrDone();_oc(c)};
+const _ol=onLock;onLock=function(a,b,c){ptrDone();_ol(a,b,c)};
 if(window.Bridge){onLock('net','',false);document.getElementById('lockT').textContent='확인 중';Bridge.load();}
 </script>
 </body>
