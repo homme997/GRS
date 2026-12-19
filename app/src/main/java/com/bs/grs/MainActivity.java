@@ -160,7 +160,7 @@ public class MainActivity extends Activity {
         return false;
     }
 
-    // 켤 때마다 설정(단가, 허락 목록, 최신 버전)을 받아 확인. 인터넷이 안 되면 사용 불가
+    // 켤 때마다 설정(단가, 승인 목록, 최신 버전)을 받아 확인. 인터넷이 안 되면 사용 불가
     private void loadConfig() {
         new Thread(() -> {
             String code = deviceCode();

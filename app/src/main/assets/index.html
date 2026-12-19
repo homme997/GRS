@@ -261,7 +261,7 @@ function onConfig(c){CFG=c;K=c.kinds;document.getElementById('lock').classList.r
     document.getElementById('ndim').classList.add('on');
     document.getElementById('nok').onclick=()=>{store.set('seenNotice',n.id);document.getElementById('ndim').classList.remove('on');};}}
 function onLock(kind,code,pend){const L=document.getElementById('lock');L.classList.add('on');
-  document.getElementById('lockT').textContent=kind==='net'?'인터넷 연결 안 됨':kind==='exp'?'사용 기간이 끝났습니다':'사용 허락이 필요합니다';
+  document.getElementById('lockT').textContent=kind==='net'?'인터넷 연결 안 됨':kind==='exp'?'사용 기간이 끝났습니다':'사용 승인이 필요합니다';
   document.getElementById('lockC').textContent=kind==='net'?'':'기기번호 '+code;
   document.getElementById('retry').style.display=kind==='net'?'':'none';
   const R=document.getElementById('reqb');R.style.display=kind==='net'?'none':'';

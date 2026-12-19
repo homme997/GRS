@@ -97,7 +97,7 @@ main{flex:1;overflow-y:auto;padding:12px 14px 24px}
     <div class="chips" id="pChips"></div>
     <input type="date" class="fld" id="dateIn">
     <div class="till" id="till"></div>
-    <div class="btns"><button class="del" id="pNo">취소</button><button class="ok" id="pOk">허락</button></div>
+    <div class="btns"><button class="del" id="pNo">취소</button><button class="ok" id="pOk">승인</button></div>
   </div>
 </div>
 
@@ -156,7 +156,7 @@ function render(){
   if(tab==='req'){
     L.innerHTML=D.reqs.length?D.reqs.map((r,i)=>`<div class="rw"><div class="in">
       <div class="who"><strong>${esc(r.name||'이름 없음')}</strong><span>${esc(r.code)}<i>${when(r.at)}</i></span></div>
-      <div class="act"><button class="no" data-x="${i}">거절</button><button class="yes" data-a="${i}">허락</button></div></div></div>`).join('')
+      <div class="act"><button class="no" data-x="${i}">거절</button><button class="yes" data-a="${i}">승인</button></div></div></div>`).join('')
       :'<div class="empty">없음</div>';
     L.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const r=D.reqs[+b.dataset.a];openPer({mode:'add',no:r.no,code:r.code,name:r.name,until:endOf(D.today,'m12'),pick:'m12'})});
     L.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{const r=D.reqs[+b.dataset.x];
@@ -187,8 +187,8 @@ function swipe(el){let x0=0,y0=0,dx=0,on=false,open=false;const sw=el.parentNode
   el._close=()=>{open=false;el.style.transform='';setTimeout(()=>sw.style.visibility='hidden',200)}}
 function closeAll(keep){document.querySelectorAll('.in[data-i]').forEach(e=>{if(e!==keep&&e._close) e._close()})}
 
-function openPer(p){P=p;$('pName').innerHTML=(p.mode==='add'?'사용 허락':'사용자')+`<small>${esc(p.code)}</small>`;$('pNm').value=p.name||'';
-  $('pOk').textContent=p.mode==='add'?'허락':'변경';$('pNo').textContent=p.mode==='add'?'취소':'해제';
+function openPer(p){P=p;$('pName').innerHTML=(p.mode==='add'?'사용 승인':'사용자')+`<small>${esc(p.code)}</small>`;$('pNm').value=p.name||'';
+  $('pOk').textContent=p.mode==='add'?'승인':'변경';$('pNo').textContent=p.mode==='add'?'취소':'해제';
   $('dateIn').min=D.today;$('dateIn').value=p.until||endOf(D.today,'m12');
   if(p.mode==='edit') p.pick=p.until?'-1':'0';
   drawPer();$('pdim').classList.add('on')}

@@ -282,7 +282,7 @@ public class MainActivity extends Activity {
             run(() -> { try { String t = tok(); pullConfig(t); sendData(t); } catch (Exception e) { fail(e); } });
         }
 
-        // 허락: 기간(마지막 날, 비우면 무기한)을 넣어 목록에 추가하고 신청을 닫음
+        // 승인: 기간(마지막 날, 비우면 무기한)을 넣어 목록에 추가하고 신청을 닫음
         @JavascriptInterface
         public void approve(int no, String code, String name, String until) {
             run(() -> {
@@ -290,9 +290,9 @@ public class MainActivity extends Activity {
                     String t = tok(); pullConfig(t);
                     JSONObject u = new JSONObject(); u.put("name", name); u.put("until", until);
                     cfg.getJSONObject("allow").put(code, u);
-                    pushConfig(t, "사용 허락 " + code);
-                    if (no > 0) closeIssue(t, no, "허락");
-                    sendData(t); js("onDone('허락했습니다')");
+                    pushConfig(t, "사용 승인 " + code);
+                    if (no > 0) closeIssue(t, no, "승인");
+                    sendData(t); js("onDone('승인했습니다')");
                 } catch (Exception e) { fail(e); }
             });
         }
