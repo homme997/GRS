@@ -118,10 +118,12 @@ public class MainActivity extends Activity {
     private String sha = "";
     private JSONObject cfg = null;
     private long serverNow = 0;
-    // 어느 프로그램을 관리 중인지: grs = 개략공사비, sdh = 구조물도 도우미
+    // 어느 프로그램을 관리 중인지: grs = 개략공사비, sdh = 구조물도 도우미, cds = 청도 소하천조회
     private volatile String prod = "grs";
     private boolean sdh() { return "sdh".equals(prod); }
-    private String cfgPath() { return sdh() ? "sdh/config.enc" : "config.enc"; }
+    private boolean cds() { return "cds".equals(prod); }
+    private boolean sub() { return sdh() || cds(); }
+    private String cfgPath() { return sub() ? prod + "/config.enc" : "config.enc"; }
 
     private android.content.SharedPreferences prefs() { return getSharedPreferences("adm", MODE_PRIVATE); }
     private String tok() { return prefs().getString("tok", ""); }
@@ -155,16 +157,26 @@ public class MainActivity extends Activity {
 
     private byte[] grsKey() { return Base64.decode(BuildConfig.GRS_KEY, Base64.DEFAULT); }
 
-    // 구조물도 도우미 열쇠 = HMAC-SHA256(개략공사비 열쇠, "SDH-config-v1") → 프로그램에는 이 열쇠만 들어감
-    private byte[] sdhKey() {
+    // 프로그램별 열쇠 = HMAC-SHA256(개략공사비 열쇠, 이름표) → 프로그램에는 이 열쇠만 들어감
+    private byte[] subKey(String label) {
         try {
             javax.crypto.Mac m = javax.crypto.Mac.getInstance("HmacSHA256");
             m.init(new SecretKeySpec(grsKey(), "HmacSHA256"));
-            return m.doFinal("SDH-config-v1".getBytes(StandardCharsets.UTF_8));
+            return m.doFinal(label.getBytes(StandardCharsets.UTF_8));
         } catch (Exception e) { throw new RuntimeException(e); }
     }
+    private byte[] sdhKey() { return subKey("SDH-config-v1"); }
 
-    private byte[] key() { return sdh() ? sdhKey() : grsKey(); }
+    private byte[] key() { return sdh() ? sdhKey() : cds() ? subKey("CDS-config-v1") : grsKey(); }
+
+    // 청도 소하천조회: 도면 열쇠를 신청한 폰의 공개키로 잠금 (그 폰에서만 풀림)
+    private String wrapData(String pk) throws Exception {
+        java.security.PublicKey pub = java.security.KeyFactory.getInstance("RSA")
+                .generatePublic(new java.security.spec.X509EncodedKeySpec(Base64.decode(pk, Base64.DEFAULT)));
+        Cipher ci = Cipher.getInstance("RSA/ECB/OAEPWithSHA-1AndMGF1Padding");
+        ci.init(Cipher.ENCRYPT_MODE, pub);
+        return Base64.encodeToString(ci.doFinal(subKey("CDS-data-v1")), Base64.NO_WRAP);
+    }
 
     private JSONObject decrypt(String b64) throws Exception { return decrypt(b64, key()); }
 
@@ -199,19 +211,19 @@ public class MainActivity extends Activity {
             cfg = readCfg(cfgPath(), token, key(), so);
             sha = so[0];
         } catch (Exception e) {
-            // 구조물도 도우미 설정이 아직 없으면 새로 만듦 (관리 토큰이 맞는지는 개략공사비 설정으로 확인)
-            if (!sdh() || !"http404".equals(e.getMessage())) throw e;
+            // 그 프로그램 설정이 아직 없으면 새로 만듦 (관리 토큰이 맞는지는 개략공사비 설정으로 확인)
+            if (!sub() || !"http404".equals(e.getMessage())) throw e;
             cfg = new JSONObject(); sha = "";
             cfg.put("ver", 1); cfg.put("allow", new JSONObject());
             cfg.put("notice", new JSONObject().put("id", 0).put("title", "").put("body", ""));
         }
         if (cfg.optJSONObject("allow") == null) cfg.put("allow", new JSONObject());
         // 프로그램이 신청·사용 중 신호를 보낼 때 쓰는 신청 토큰은 개략공사비 설정과 같은 것을 씀
-        if (sdh() && cfg.optString("req", "").isEmpty()) {
+        if (sub() && cfg.optString("req", "").isEmpty()) {
             JSONObject g = readCfg("config.enc", token, grsKey(), null);
             if (!g.optString("req", "").isEmpty()) {
                 cfg.put("req", g.getString("req"));
-                pushConfig(token, "구조물도 도우미 설정");
+                pushConfig(token, cds() ? "청도 소하천조회 설정" : "구조물도 도우미 설정");
             }
         }
     }
@@ -238,14 +250,14 @@ public class MainActivity extends Activity {
     private void sendData(String token) throws Exception {
         JSONArray reqs = new JSONArray();
         JSONObject live = new JSONObject();
-        int other = 0;
-        String pre = sdh() ? "사용신청 SDH " : "사용신청 ";
+        int nG = 0, nS = 0, nC = 0;
+        String pre = sdh() ? "사용신청 SDH " : cds() ? "사용신청 CDS " : "사용신청 ";
         JSONArray is = new JSONArray(api("GET", REPO + "/issues?state=open&per_page=100&t=" + System.currentTimeMillis(), null, token));
         for (int i = 0; i < is.length(); i++) {
             JSONObject it = is.getJSONObject(i);
             String ti = it.optString("title");
             if (it.has("pull_request")) continue;
-            boolean isSdh = ti.startsWith("사용신청 SDH ");
+            boolean isSdh = ti.startsWith("사용신청 SDH "), isCds = ti.startsWith("사용신청 CDS ");
             boolean isReq = ti.startsWith("사용신청 ");
             if (ti.startsWith("상태 SDH ")) {
                 // 구조물도 도우미 사용 중 신호: 내용은 암호화 (버전, 켜짐 여부), 시각은 GitHub 의 수정 시각
@@ -262,7 +274,8 @@ public class MainActivity extends Activity {
                 continue;
             }
             if (!isReq) continue;
-            if (isSdh != sdh()) { other++; continue; }
+            if (isSdh) nS++; else if (isCds) nC++; else nG++;
+            if (isSdh != sdh() || isCds != cds()) continue;
             JSONObject info;
             try { info = new JSONObject(it.optString("body", "{}")); } catch (Exception e) { info = new JSONObject(); }
             JSONObject r = new JSONObject();
@@ -295,7 +308,7 @@ public class MainActivity extends Activity {
             users.put(u);
         }
         JSONObject d = new JSONObject();
-        d.put("prod", prod); d.put("other", other);
+        d.put("prod", prod); d.put("cnt", new JSONObject().put("grs", nG).put("sdh", nS).put("cds", nC));
         d.put("reqs", reqs); d.put("users", users); d.put("today", today(serverNow));
         JSONObject n = cfg.optJSONObject("notice");
         d.put("notice", n == null ? new JSONObject().put("id", 0).put("title", "").put("body", "") : n);
@@ -364,12 +377,12 @@ public class MainActivity extends Activity {
             });
         }
 
-        // 관리할 프로그램 바꾸기 (개략공사비 · 구조물도 도우미) → 그 프로그램 목록을 새로 받음
+        // 관리할 프로그램 바꾸기 (개략공사비, 구조물도 도우미, 청도 소하천) → 그 프로그램 목록을 새로 받음
         @JavascriptInterface
         public void setProd(String p) {
             run(() -> {
                 synchronized (MainActivity.this) {
-                    prod = "sdh".equals(p) ? "sdh" : "grs";
+                    prod = "sdh".equals(p) || "cds".equals(p) ? p : "grs";
                     try { String t = tok(); pullConfig(t); sendData(t); } catch (Exception e) { fail(e); }
                 }
             });
@@ -387,6 +400,10 @@ public class MainActivity extends Activity {
                 try {
                     String t = tok(); pullConfig(t);
                     JSONObject u = new JSONObject(); u.put("name", name); u.put("until", until);
+                    if (cds()) {
+                        JSONObject is = new JSONObject(api("GET", REPO + "/issues/" + no, null, t));
+                        u.put("k", wrapData(new JSONObject(is.optString("body", "{}")).getString("pk")));
+                    }
                     cfg.getJSONObject("allow").put(code, u);
                     pushConfig(t, "사용 승인 " + code);
                     if (no > 0) closeIssue(t, no, "승인");
@@ -408,7 +425,9 @@ public class MainActivity extends Activity {
             run(() -> {
                 try {
                     String t = tok(); pullConfig(t);
-                    JSONObject u = new JSONObject(); u.put("name", name); u.put("until", until);
+                    JSONObject u = cfg.getJSONObject("allow").optJSONObject(code);
+                    if (u == null) u = new JSONObject();
+                    u.put("name", name); u.put("until", until);
                     cfg.getJSONObject("allow").put(code, u);
                     pushConfig(t, "사용자 변경 " + code);
                     sendData(t); js("onDone('바꿨습니다')");

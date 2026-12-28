@@ -27,7 +27,7 @@ header .bs{display:block;font-size:11px;font-weight:500;opacity:.7;white-space:n
 textarea.fld{height:150px;padding:12px 14px;line-height:1.55;resize:none;font-weight:500}
 .iconbtn.spin svg{animation:sp .8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
-.prod{display:flex;gap:22px;flex-basis:100%;margin-top:12px}
+.prod{display:flex;gap:20px;flex-basis:100%;margin-top:12px}
 .prod button{position:relative;border:0;background:none;color:rgba(255,255,255,.62);font-size:14.5px;font-weight:700;font-family:inherit;padding:2px 0 12px;white-space:nowrap}
 .prod button.on{color:#fff}
 .prod button.on::after{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:3px 3px 0 0;background:#fff}
@@ -99,7 +99,7 @@ main{flex:1;overflow-y:auto;padding:12px 14px 24px}
   <div class="ttl"><h1>관리자 관리모드</h1><span class="bs">한결/경안 김차장</span></div>
   <button class="iconbtn" id="ntc" aria-label="공지"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg><i id="ndot"></i></button>
   <button class="iconbtn" id="ref" aria-label="새로고침"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
-  <div class="prod"><button id="pG" class="on">개략공사비<i id="dG"></i></button><button id="pS">구조물도 도우미<i id="dS"></i></button></div>
+  <div class="prod"><button id="pG" class="on">개략공사비<i id="dG"></i></button><button id="pS">구조물도 도우미<i id="dS"></i></button><button id="pC">청도 소하천<i id="dC"></i></button></div>
 </header>
 <div class="seg"><button id="tReq" class="on">신청<b id="nReq">0</b></button><button id="tUse">사용 중<b id="nUse">0</b></button></div>
 <main><div class="list" id="list"></div></main>
@@ -169,8 +169,8 @@ function render(){
   $('nReq').textContent=D.reqs.length;$('nReq').classList.toggle('hot',D.reqs.length>0);
   $('nUse').textContent=D.users.length;
   $('tReq').classList.toggle('on',tab==='req');$('tUse').classList.toggle('on',tab==='use');
-  $('pG').classList.toggle('on',prod==='grs');$('pS').classList.toggle('on',prod==='sdh');
-  $('dG').classList.toggle('on',prod==='sdh'&&D.other>0);$('dS').classList.toggle('on',prod==='grs'&&D.other>0);
+  $('pG').classList.toggle('on',prod==='grs');$('pS').classList.toggle('on',prod==='sdh');$('pC').classList.toggle('on',prod==='cds');
+  const n=D.cnt||{};$('dG').classList.toggle('on',prod!=='grs'&&n.grs>0);$('dS').classList.toggle('on',prod!=='sdh'&&n.sdh>0);$('dC').classList.toggle('on',prod!=='cds'&&n.cds>0);
   const L=$('list');
   if(tab==='req'){
     L.innerHTML=D.reqs.length?D.reqs.map((r,i)=>`<div class="rw"><div class="in">
@@ -239,9 +239,10 @@ $('ntc').onclick=()=>{const n=D.notice||{};$('nTi').value=n.id?n.title||'':'';$(
   $('nOff').style.visibility=n.id?'visible':'hidden';$('ndim').classList.add('on')};
 $('nOn').onclick=()=>{if(busy) return;const t=$('nTi').value.trim(),b=$('nBo').value.trim();if(!t&&!b) return;setBusy(true);Bridge.setNotice(t,b)};
 $('nOff').onclick=()=>{if(busy) return;setBusy(true);Bridge.setNotice('','')};
-function setProd(p){if(busy||p===prod) return;prod=p;tab='req';D={reqs:[],users:[],today:D.today,other:0};render();setBusy(true);Bridge.setProd(p)}
+function setProd(p){if(busy||p===prod) return;prod=p;tab='req';D={reqs:[],users:[],today:D.today,cnt:D.cnt};render();setBusy(true);Bridge.setProd(p)}
 $('pG').onclick=()=>setProd('grs');
 $('pS').onclick=()=>setProd('sdh');
+$('pC').onclick=()=>setProd('cds');
 $('tReq').onclick=()=>{tab='req';render()};
 $('tUse').onclick=()=>{tab='use';render()};
 $('ref').onclick=()=>{if(busy) return;setBusy(true);Bridge.refresh()};
