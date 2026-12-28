@@ -14,7 +14,7 @@ body.dark{--bg:#121010;--card:#1D1A1A;--line:#2A2626;--text:#F3EFEF;--sub:#8F868
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{font-family:"Pretendard",system-ui,sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column;overflow:hidden;font-size:14px;letter-spacing:-.2px}
-header{background:linear-gradient(135deg,#D3122F 0%,#A50D25 100%);color:#fff;display:flex;align-items:center;padding:14px 10px 16px 18px;flex:none}
+header{background:linear-gradient(135deg,#D3122F 0%,#A50D25 100%);color:#fff;display:flex;flex-wrap:wrap;align-items:center;padding:14px 10px 0 18px;flex:none}
 header .ttl{flex:1;min-width:0}
 header h1{font-size:20px;font-weight:800;letter-spacing:-.4px;white-space:nowrap;line-height:1.15}
 header .bs{display:block;font-size:11px;font-weight:500;opacity:.7;white-space:nowrap;margin-top:3px}
@@ -27,6 +27,15 @@ header .bs{display:block;font-size:11px;font-weight:500;opacity:.7;white-space:n
 textarea.fld{height:150px;padding:12px 14px;line-height:1.55;resize:none;font-weight:500}
 .iconbtn.spin svg{animation:sp .8s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
+.prod{display:flex;gap:22px;flex-basis:100%;margin-top:12px}
+.prod button{position:relative;border:0;background:none;color:rgba(255,255,255,.62);font-size:14.5px;font-weight:700;font-family:inherit;padding:2px 0 12px;white-space:nowrap}
+.prod button.on{color:#fff}
+.prod button.on::after{content:'';position:absolute;left:0;right:0;bottom:0;height:3px;border-radius:3px 3px 0 0;background:#fff}
+.prod button i{display:none;position:absolute;top:0;right:-9px;width:7px;height:7px;border-radius:50%;background:#F6C744}
+.prod button i.on{display:block}
+.who span .live{color:#1E9E55}
+.who span .live::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:#1E9E55;margin-right:5px;vertical-align:1px}
+.who span em{font-style:normal;margin-left:8px;opacity:.8}
 .seg{display:flex;margin:14px 14px 0;background:var(--field);border-radius:14px;padding:4px;flex:none}
 .seg button{flex:1;height:40px;border:0;border-radius:11px;background:none;color:var(--sub);font-size:15px;font-weight:700;font-family:inherit;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}
 .seg button.on{background:var(--card);color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,.08)}
@@ -90,6 +99,7 @@ main{flex:1;overflow-y:auto;padding:12px 14px 24px}
   <div class="ttl"><h1>관리자 관리모드</h1><span class="bs">한결/경안 김차장</span></div>
   <button class="iconbtn" id="ntc" aria-label="공지"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg><i id="ndot"></i></button>
   <button class="iconbtn" id="ref" aria-label="새로고침"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
+  <div class="prod"><button id="pG" class="on">개략공사비<i id="dG"></i></button><button id="pS">구조물도 도우미<i id="dS"></i></button></div>
 </header>
 <div class="seg"><button id="tReq" class="on">신청<b id="nReq">0</b></button><button id="tUse">사용 중<b id="nUse">0</b></button></div>
 <main><div class="list" id="list"></div></main>
@@ -137,7 +147,7 @@ main{flex:1;overflow-y:auto;padding:12px 14px 24px}
 
 <script>
 const $=id=>document.getElementById(id);
-let D={reqs:[],users:[],today:''}, tab='req', P=null, busy=false;
+let D={reqs:[],users:[],today:''}, tab='req', P=null, busy=false, prod='grs';
 // 기간 버튼: 'd'는 날수, 'm'은 개월수, 0은 무기한, -1은 날짜 지정
 const PER=[['1일','d1'],['3일','d3'],['1주일','d7'],['1개월','m1'],['3개월','m3'],['6개월','m6'],['1년','m12'],['무기한','0'],['날짜 지정','-1']];
 function endOf(t,k){if(k[0]==='d'){const [y,m,d]=t.split('-').map(Number);return ymd(new Date(y,m-1,d+(+k.slice(1))-1))}return addM(t,+k.slice(1))}
@@ -159,6 +169,8 @@ function render(){
   $('nReq').textContent=D.reqs.length;$('nReq').classList.toggle('hot',D.reqs.length>0);
   $('nUse').textContent=D.users.length;
   $('tReq').classList.toggle('on',tab==='req');$('tUse').classList.toggle('on',tab==='use');
+  $('pG').classList.toggle('on',prod==='grs');$('pS').classList.toggle('on',prod==='sdh');
+  $('dG').classList.toggle('on',prod==='sdh'&&D.other>0);$('dS').classList.toggle('on',prod==='grs'&&D.other>0);
   const L=$('list');
   if(tab==='req'){
     L.innerHTML=D.reqs.length?D.reqs.map((r,i)=>`<div class="rw"><div class="in">
@@ -171,7 +183,7 @@ function render(){
   }else{
     L.innerHTML=D.users.length?D.users.map((u,i)=>{const end=u.until&&D.today>u.until;
       return `<div class="rw"><button class="sw" data-d="${i}">해제</button><div class="in" data-i="${i}">
-      <div class="who"><strong>${esc(u.name||'이름 없음')}</strong><span>${esc(u.code)}</span></div>
+      <div class="who"><strong>${esc(u.name||'이름 없음')}</strong><span>${stat(u)}</span></div>
       <div class="per ${end?'end':u.until?'':'inf'}">${end?'기간 끝남':u.until?kor(u.until,true)+'까지':'무기한'}</div></div></div>`}).join('')
       :'<div class="empty">없음</div>';
     L.querySelectorAll('.in[data-i]').forEach(el=>{const u=D.users[+el.dataset.i];
@@ -181,6 +193,11 @@ function render(){
   }
   L.querySelectorAll('.who strong').forEach(e=>fit(e,12));
 }
+
+// 구조물도 도우미: 사용 중이면 초록 점, 아니면 마지막 사용 시각. 버전은 뒤에
+function stat(u){if(prod!=='sdh'||(!u.live&&!u.seen)) return esc(u.code);
+  const v=u.ver?`<em>V${esc(u.ver)}</em>`:'';
+  return u.live?`<b class="live" style="font-weight:600">사용 중</b>${v}`:`마지막 ${esc(u.seen)}${v}`}
 
 // 왼쪽으로 밀면 해제 버튼
 function swipe(el){let x0=0,y0=0,dx=0,on=false,open=false;const sw=el.parentNode.querySelector('.sw');
@@ -222,6 +239,9 @@ $('ntc').onclick=()=>{const n=D.notice||{};$('nTi').value=n.id?n.title||'':'';$(
   $('nOff').style.visibility=n.id?'visible':'hidden';$('ndim').classList.add('on')};
 $('nOn').onclick=()=>{if(busy) return;const t=$('nTi').value.trim(),b=$('nBo').value.trim();if(!t&&!b) return;setBusy(true);Bridge.setNotice(t,b)};
 $('nOff').onclick=()=>{if(busy) return;setBusy(true);Bridge.setNotice('','')};
+function setProd(p){if(busy||p===prod) return;prod=p;tab='req';D={reqs:[],users:[],today:D.today,other:0};render();setBusy(true);Bridge.setProd(p)}
+$('pG').onclick=()=>setProd('grs');
+$('pS').onclick=()=>setProd('sdh');
 $('tReq').onclick=()=>{tab='req';render()};
 $('tUse').onclick=()=>{tab='use';render()};
 $('ref').onclick=()=>{if(busy) return;setBusy(true);Bridge.refresh()};
@@ -229,7 +249,7 @@ $('ref').onclick=()=>{if(busy) return;setBusy(true);Bridge.refresh()};
 $('tOk').onclick=()=>{const a=$('tA').value.trim(),q=$('tQ').value.trim();if(!a||!q) return;
   $('tErr').textContent='';$('tOk').disabled=true;$('tOk').textContent='확인 중';Bridge.register(a,q)};
 
-function onData(d){D=d;setBusy(false);$('pdim').classList.remove('on');$('ndim').classList.remove('on');
+function onData(d){D=d;if(d.prod) prod=d.prod;setBusy(false);$('pdim').classList.remove('on');$('ndim').classList.remove('on');
   $('ndot').classList.toggle('on',!!(d.notice&&d.notice.id));
   $('tok').classList.remove('on');$('tOk').disabled=false;$('tOk').textContent='등록';render()}
 function onDone(m){toast(m)}
