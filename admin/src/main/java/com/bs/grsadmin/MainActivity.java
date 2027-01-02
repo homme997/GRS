@@ -93,6 +93,10 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "Bridge");
         web.loadUrl("file:///android_asset/index.html");
         applyBars();
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7);
+        ReqJob.schedule(this);
     }
 
     private void setH(View v, int h) {
@@ -297,6 +301,7 @@ public class MainActivity extends Activity {
             if (v instanceof JSONObject) {
                 u.put("name", ((JSONObject) v).optString("name"));
                 u.put("until", ((JSONObject) v).optString("until"));
+                u.put("off", ((JSONObject) v).optString("off"));
             } else { u.put("name", String.valueOf(v)); u.put("until", ""); }
             JSONObject h = live.optJSONObject(code);
             if (h != null) {
@@ -312,7 +317,65 @@ public class MainActivity extends Activity {
         d.put("reqs", reqs); d.put("users", users); d.put("today", today(serverNow));
         JSONObject n = cfg.optJSONObject("notice");
         d.put("notice", n == null ? new JSONObject().put("id", 0).put("title", "").put("body", "") : n);
+        if (sdh()) {
+            JSONObject rel = cfg.optJSONObject("release");
+            d.put("release", rel == null ? new JSONObject() : rel);
+            try { d.put("vers", versions(token)); } catch (Exception e) { d.put("vers", new JSONArray()); }
+        }
         js("onData(" + d.toString() + ")");
+    }
+
+    // 구조물도 도우미 배포 파일 (GitHub Releases 'sdh' 의 manifest-버전.json) → 버전 · 날짜 · 바뀐 내용, 새 버전 먼저
+    private final java.util.HashMap<Long, JSONObject> manCache = new java.util.HashMap<>();
+
+    private JSONArray versions(String token) throws Exception {
+        JSONObject rel = new JSONObject(api("GET", REPO + "/releases/tags/sdh?t=" + System.currentTimeMillis(), null, token));
+        JSONArray as = rel.optJSONArray("assets");
+        java.util.ArrayList<JSONObject> list = new java.util.ArrayList<>();
+        for (int i = 0; as != null && i < as.length(); i++) {
+            JSONObject a = as.getJSONObject(i);
+            String nm = a.optString("name");
+            if (!nm.matches("manifest-[0-9.]+\\.json")) continue;
+            long id = a.optLong("id");
+            JSONObject m = manCache.get(id);
+            if (m == null) {
+                try { m = new JSONObject(get(a.optString("browser_download_url"))); manCache.put(id, m); }
+                catch (Exception e) { continue; }
+            }
+            JSONObject v = new JSONObject();
+            v.put("ver", m.optString("ver", nm.substring(9, nm.length() - 5)));
+            v.put("date", m.optString("date"));
+            v.put("notes", m.optJSONArray("notes") == null ? new JSONArray() : m.optJSONArray("notes"));
+            list.add(v);
+        }
+        java.util.Collections.sort(list, (x, y) -> cmpVer(y.optString("ver"), x.optString("ver")));
+        JSONArray out = new JSONArray();
+        for (JSONObject v : list) out.put(v);
+        return out;
+    }
+
+    private static int cmpVer(String a, String b) {
+        String[] x = a.split("\\."), y = b.split("\\.");
+        for (int i = 0; i < Math.max(x.length, y.length); i++) {
+            int p = i < x.length ? parse(x[i]) : 0, q = i < y.length ? parse(y[i]) : 0;
+            if (p != q) return Integer.compare(p, q);
+        }
+        return 0;
+    }
+
+    private static int parse(String s) { try { return Integer.parseInt(s.trim()); } catch (Exception e) { return 0; } }
+
+    // 공개 파일 받기 (인증 없이, 다른 주소로 넘겨주면 따라감)
+    private static String get(String url) throws Exception {
+        for (int hop = 0; hop < 5; hop++) {
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(10000); c.setReadTimeout(15000); c.setInstanceFollowRedirects(false);
+            int rc = c.getResponseCode();
+            if (rc >= 300 && rc < 400 && c.getHeaderField("Location") != null) { url = c.getHeaderField("Location"); continue; }
+            if (rc >= 400) throw new Exception("http" + rc);
+            return readAll(c.getInputStream());
+        }
+        throw new Exception("redirect");
     }
 
     private static long isoMs(String iso) {
@@ -452,6 +515,67 @@ public class MainActivity extends Activity {
                     pushConfig(t, off ? "공지 내림" : "공지 띄움");
                     sendData(t); js("onDone('" + (off ? "공지를 내렸습니다" : "공지를 띄웠습니다") + "')");
                 } catch (Exception e) { fail(e); }
+            });
+        }
+
+        // 배포: 사용자 PC 가 이 버전으로 업데이트 (옛 버전이면 되돌리기). 필수면 묻지 않고 바로
+        @JavascriptInterface
+        public void deploy(String ver, boolean required, String notes) {
+            run(() -> {
+                try {
+                    String t = tok(); pullConfig(t);
+                    JSONObject old = cfg.optJSONObject("release");
+                    String oldVer = old == null ? "" : old.optString("ver");
+                    String min = old == null ? "" : old.optString("min");
+                    if (required) min = ver;
+                    else if (!min.isEmpty() && cmpVer(min, ver) > 0) min = "";
+                    JSONObject r = new JSONObject();
+                    r.put("ver", ver); r.put("min", min); r.put("at", today(serverNow));
+                    r.put("notes", new JSONArray(notes == null || notes.isEmpty() ? "[]" : notes));
+                    cfg.put("release", r);
+                    boolean back = !oldVer.isEmpty() && cmpVer(ver, oldVer) < 0;
+                    pushConfig(t, (back ? "되돌리기 V" : "배포 V") + ver);
+                    sendData(t); js("onDone('" + (back ? "V" + ver + "로 되돌렸습니다" : "V" + ver + " 배포했습니다") + "')");
+                } catch (Exception e) { fail(e); }
+            });
+        }
+
+        // 인터넷 없이 쓰는 사용 코드 발급: PC 번호 · 이름 · 마지막 날 → 서명한 코드. 사용자 목록에도 넣고 코드를 같이 적어 둠
+        @JavascriptInterface
+        public void issueOff(String pc, String name, String until) {
+            run(() -> {
+                try {
+                    String h = pc.toUpperCase().replaceAll("[^0-9A-F]", "");
+                    if (h.length() != 16) { js("onCodeFail('PC 번호는 16자리입니다')"); return; }
+                    String code = h.substring(0, 4) + "-" + h.substring(4, 8) + "-" + h.substring(8, 12) + "-" + h.substring(12);
+                    String off = Ed25519.offlineCode(subKey("SDH-offline-sign-v1"), code, until);
+                    String t = tok(); pullConfig(t);
+                    JSONObject u = cfg.getJSONObject("allow").optJSONObject(code);
+                    if (u == null) u = new JSONObject();
+                    u.put("name", name); u.put("until", until); u.put("off", off);
+                    cfg.getJSONObject("allow").put(code, u);
+                    pushConfig(t, "사용 코드 " + code);
+                    sendData(t); js("onCode(" + JSONObject.quote(off) + ")");
+                } catch (Exception e) { fail(e); }
+            });
+        }
+
+        @JavascriptInterface
+        public void copy(String text) {
+            runOnUiThread(() -> {
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                cm.setPrimaryClip(android.content.ClipData.newPlainText("사용 코드", text));
+                if (Build.VERSION.SDK_INT < 33) js("onDone('복사했습니다')");
+            });
+        }
+
+        @JavascriptInterface
+        public void share(String text) {
+            runOnUiThread(() -> {
+                Intent i = new Intent(Intent.ACTION_SEND);
+                i.setType("text/plain");
+                i.putExtra(Intent.EXTRA_TEXT, text);
+                startActivity(Intent.createChooser(i, "사용 코드 보내기"));
             });
         }
 

@@ -90,6 +90,29 @@ main{flex:1;overflow-y:auto;padding:12px 14px 24px}
 #ptr svg{width:22px;height:22px}
 #ptr.spin svg{animation:ptrs .8s linear infinite}
 @keyframes ptrs{to{transform:rotate(360deg)}}
+.seg b.dot{min-width:8px;width:8px;height:8px;padding:0;border-radius:4px;background:var(--red)}
+.sect{font-size:12px;color:var(--sub);font-weight:700;margin:16px 4px 8px;white-space:nowrap}
+.sect:first-child{margin-top:4px}
+.cur{display:flex;align-items:center;gap:10px;padding:16px}
+.cur strong{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.cur span{font-size:12.5px;color:var(--sub);font-weight:600;white-space:nowrap}
+.tag{display:inline-block;height:22px;line-height:22px;padding:0 9px;border-radius:11px;background:var(--red);color:#fff;font-size:12px;font-weight:800;white-space:nowrap}
+.tag.gray{background:var(--field);color:var(--sub)}
+.notes{list-style:none}
+.notes li{position:relative;padding:7px 0 7px 16px;font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.notes li::before{content:'';position:absolute;left:2px;top:14px;width:6px;height:6px;border-radius:3px;background:var(--red)}
+.req{display:flex;align-items:center;gap:10px;margin-top:16px}
+.req b{font-size:14.5px;font-weight:700;flex:1;white-space:nowrap}
+.sw2{width:50px;height:30px;border-radius:15px;background:var(--line);position:relative;border:0;flex:none;transition:.2s}
+.sw2::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:12px;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.2);transition:.2s}
+.sw2.on{background:var(--red)}
+.sw2.on::after{left:23px}
+.ocode{margin-top:14px;background:var(--field);border-radius:14px;padding:12px 10px;font-family:ui-monospace,"Roboto Mono",monospace;font-weight:700;color:var(--text);text-align:center}
+.ocode div{white-space:nowrap;line-height:1.75;letter-spacing:.3px}
+.obtn{display:flex;gap:8px;margin-top:8px}
+.obtn button{flex:1;height:44px;border-radius:12px;border:0;background:var(--text);color:var(--card);font-size:15px;font-weight:700;font-family:inherit}
+.obtn button+button{background:var(--field);color:var(--text)}
+.link{margin-top:14px;width:100%;height:46px;border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--text);font-size:15px;font-weight:700;font-family:inherit}
 .toast{position:fixed;left:50%;bottom:28px;transform:translate(-50%,20px);background:rgba(30,26,26,.92);color:#fff;padding:11px 18px;border-radius:22px;font-size:14px;font-weight:700;opacity:0;transition:.25s;z-index:40;white-space:nowrap;pointer-events:none}
 .toast.on{opacity:1;transform:translate(-50%,0)}
 </style>
@@ -97,11 +120,12 @@ main{flex:1;overflow-y:auto;padding:12px 14px 24px}
 <body>
 <header>
   <div class="ttl"><h1>관리자 관리모드</h1><span class="bs">한결/경안 김차장</span></div>
+  <button class="iconbtn" id="key" aria-label="사용 코드" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9"/><path d="M16 7l3 3"/><path d="M14 9l2 2"/></svg></button>
   <button class="iconbtn" id="ntc" aria-label="공지"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1z"/><path d="M16 9a4 4 0 0 1 0 6"/><path d="M18.5 6.5a7.5 7.5 0 0 1 0 11"/></svg><i id="ndot"></i></button>
   <button class="iconbtn" id="ref" aria-label="새로고침"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg></button>
   <div class="prod"><button id="pG" class="on">개략공사비<i id="dG"></i></button><button id="pS">구조물도 도우미<i id="dS"></i></button><button id="pC">청도 소하천<i id="dC"></i></button></div>
 </header>
-<div class="seg"><button id="tReq" class="on">신청<b id="nReq">0</b></button><button id="tUse">사용 중<b id="nUse">0</b></button></div>
+<div class="seg"><button id="tReq" class="on">신청<b id="nReq">0</b></button><button id="tUse">사용 중<b id="nUse">0</b></button><button id="tRel" style="display:none">배포<b id="nRel" class="dot" style="display:none"></b></button></div>
 <main><div class="list" id="list"></div></main>
 
 <div class="dim" id="pdim">
@@ -112,7 +136,33 @@ main{flex:1;overflow-y:auto;padding:12px 14px 24px}
     <div class="chips" id="pChips"></div>
     <input type="date" class="fld" id="dateIn">
     <div class="till" id="till"></div>
+    <button class="link" id="pOff" style="display:none">사용 코드</button>
     <div class="btns"><button class="del" id="pNo">취소</button><button class="ok" id="pOk">승인</button></div>
+  </div>
+</div>
+
+<div class="dim" id="odim">
+  <div class="sheet">
+    <h2>사용 코드</h2>
+    <h3>PC 번호</h3><input class="fld" id="oPc" maxlength="19" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <h3>이름</h3><input class="fld" id="oNm" maxlength="20" autocomplete="off">
+    <h3>사용 기간</h3>
+    <div class="chips" id="oChips"></div>
+    <input type="date" class="fld" id="oDate" style="margin-top:10px;display:none">
+    <div class="till" id="oTill"></div>
+    <div id="oRes" style="display:none"><div class="ocode" id="oCode"></div>
+      <div class="obtn"><button id="oCopy">복사</button><button id="oShare">보내기</button></div></div>
+    <div class="btns"><button class="del" id="oNo">닫기</button><button class="ok" id="oOk">발급</button></div>
+  </div>
+</div>
+
+<div class="dim" id="vdim">
+  <div class="sheet">
+    <h2 id="vT"></h2>
+    <h3>바뀐 내용</h3>
+    <ul class="notes" id="vNotes"></ul>
+    <div class="req" id="vReq"><b>필수 업데이트</b><button class="sw2" id="vSw"></button></div>
+    <div class="btns"><button class="del" id="vNo">취소</button><button class="ok" id="vOk"></button></div>
   </div>
 </div>
 
@@ -159,7 +209,7 @@ function kor(s,short){if(!s) return '무기한';const [y,m,d]=s.split('-').map(N
 function when(iso){const d=new Date(iso);return (d.getMonth()+1)+'월 '+d.getDate()+'일'}
 function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
 function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),1800)}
-function setBusy(b){busy=b;$('ref').classList.toggle('spin',b);$('pOk').disabled=b;$('xOk').disabled=b;$('nOn').disabled=b;$('nOff').disabled=b}
+function setBusy(b){busy=b;$('ref').classList.toggle('spin',b);$('pOk').disabled=b;$('xOk').disabled=b;$('nOn').disabled=b;$('nOff').disabled=b;$('oOk').disabled=b;$('vOk').disabled=b}
 
 // 한 줄에 안 들어가면 글자를 줄임
 function fit(el,min){el.style.fontSize='';let f=parseFloat(getComputedStyle(el).fontSize);
@@ -168,10 +218,14 @@ function fit(el,min){el.style.fontSize='';let f=parseFloat(getComputedStyle(el).
 function render(){
   $('nReq').textContent=D.reqs.length;$('nReq').classList.toggle('hot',D.reqs.length>0);
   $('nUse').textContent=D.users.length;
-  $('tReq').classList.toggle('on',tab==='req');$('tUse').classList.toggle('on',tab==='use');
+  $('tReq').classList.toggle('on',tab==='req');$('tUse').classList.toggle('on',tab==='use');$('tRel').classList.toggle('on',tab==='rel');
+  $('tRel').style.display=prod==='sdh'?'flex':'none';$('key').style.display=prod==='sdh'?'flex':'none';
+  const vs=D.vers||[],rv=(D.release||{}).ver||'';
+  $('nRel').style.display=prod==='sdh'&&vs.length&&(!rv||cmpV(vs[0].ver,rv)>0)?'inline-block':'none';
   $('pG').classList.toggle('on',prod==='grs');$('pS').classList.toggle('on',prod==='sdh');$('pC').classList.toggle('on',prod==='cds');
   const n=D.cnt||{};$('dG').classList.toggle('on',prod!=='grs'&&n.grs>0);$('dS').classList.toggle('on',prod!=='sdh'&&n.sdh>0);$('dC').classList.toggle('on',prod!=='cds'&&n.cds>0);
-  const L=$('list');
+  const L=$('list');L.style.background='';L.style.boxShadow='';
+  if(tab==='rel'&&prod!=='sdh') tab='req';
   if(tab==='req'){
     L.innerHTML=D.reqs.length?D.reqs.map((r,i)=>`<div class="rw"><div class="in">
       <div class="who"><strong>${esc(r.name||'이름 없음')}</strong><span>${esc(r.code)}<i>${when(r.at)}</i></span></div>
@@ -180,6 +234,8 @@ function render(){
     L.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{const r=D.reqs[+b.dataset.a];openPer({mode:'add',no:r.no,code:r.code,name:r.name,until:endOf(D.today,'m12'),pick:'m12'})});
     L.querySelectorAll('[data-x]').forEach(b=>b.onclick=()=>{const r=D.reqs[+b.dataset.x];
       ask(esc(r.name||r.code)+' 거절','거절',()=>{setBusy(true);Bridge.reject(r.no)})});
+  }else if(tab==='rel'){
+    renderRel(L);return;
   }else{
     L.innerHTML=D.users.length?D.users.map((u,i)=>{const end=u.until&&D.today>u.until;
       return `<div class="rw"><button class="sw" data-d="${i}">해제</button><div class="in" data-i="${i}">
@@ -187,7 +243,7 @@ function render(){
       <div class="per ${end?'end':u.until?'':'inf'}">${end?'기간 끝남':u.until?kor(u.until,true)+'까지':'무기한'}</div></div></div>`}).join('')
       :'<div class="empty">없음</div>';
     L.querySelectorAll('.in[data-i]').forEach(el=>{const u=D.users[+el.dataset.i];
-      el.onclick=()=>{if(el._moved) return;openPer({mode:'edit',code:u.code,name:u.name,until:u.until,pick:'-1'})};swipe(el)});
+      el.onclick=()=>{if(el._moved) return;openPer({mode:'edit',code:u.code,name:u.name,until:u.until,off:u.off,pick:'-1'})};swipe(el)});
     L.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const u=D.users[+b.dataset.d];
       ask(esc(u.name||u.code)+' 해제','해제',()=>{setBusy(true);Bridge.remove(u.code)})});
   }
@@ -213,6 +269,7 @@ function closeAll(keep){document.querySelectorAll('.in[data-i]').forEach(e=>{if(
 
 function openPer(p){P=p;$('pName').innerHTML=(p.mode==='add'?'사용 승인':'사용자')+`<small>${esc(p.code)}</small>`;$('pNm').value=p.name||'';
   $('pOk').textContent=p.mode==='add'?'승인':'변경';$('pNo').textContent=p.mode==='add'?'취소':'해제';
+  $('pOff').style.display=prod==='sdh'&&p.mode==='edit'?'block':'none';
   $('dateIn').min=D.today;$('dateIn').value=p.until||endOf(D.today,'m12');
   if(p.mode==='edit') p.pick=p.until?'-1':'0';
   drawPer();$('pdim').classList.add('on')}
@@ -228,6 +285,65 @@ $('pOk').onclick=()=>{if(busy||!P) return;if(P.pick==='-1'&&!P.until) return;con
   if(P.mode==='add') Bridge.approve(P.no,P.code,nm,P.until); else Bridge.setUser(P.code,nm,P.until)};
 $('pNo').onclick=()=>{if(P&&P.mode==='edit'){const p=P;$('pdim').classList.remove('on');
     ask(esc(p.name||p.code)+' 해제','해제',()=>{setBusy(true);Bridge.remove(p.code)})} else $('pdim').classList.remove('on')};
+
+function cmpV(a,b){const x=String(a).split('.').map(Number),y=String(b).split('.').map(Number);
+  for(let i=0;i<Math.max(x.length,y.length);i++){const p=x[i]||0,q=y[i]||0;if(p!==q) return p<q?-1:1}return 0}
+
+// 배포: 배포 중인 버전, 올라온 버전 (새것은 배포, 옛것은 되돌리기), 버전별 사용자
+function renderRel(L){
+  const R=D.release||{},vs=D.vers||[],rv=R.ver||'';
+  let h='<div class="sect">배포 중</div><div class="list"><div class="cur">'+(rv?`<strong>V${esc(rv)}</strong>`+(R.min===rv?'<span class="tag">필수</span>':'')
+    +`<span style="margin-left:auto">${R.at?kor(R.at,true):''}</span>`:'<span>없음</span>')+'</div></div>';
+  h+='<div class="sect">올라온 버전</div><div class="list">'+(vs.length?vs.map((v,i)=>{const c=rv?cmpV(v.ver,rv):1;
+    const act=c===0?'<span class="tag gray">배포 중</span>':`<div class="act"><button class="${c>0?'yes':'no'}" data-v="${i}">${c>0?'배포':'되돌리기'}</button></div>`;
+    return `<div class="rw"><div class="in" data-vi="${i}"><div class="who"><strong>V${esc(v.ver)}</strong><span>${v.date?kor(v.date,true):''}${v.notes.length?`<i>바뀐 내용 ${v.notes.length}건</i>`:''}</span></div>${act}</div></div>`}).join('')
+    :'<div class="empty">없음</div>')+'</div>';
+  const by={};(D.users||[]).forEach(u=>{const k=u.ver||'';(by[k]=by[k]||[]).push(u.name||u.code)});
+  const ks=Object.keys(by).sort((a,b)=>a===''?1:b===''?-1:cmpV(b,a));
+  h+='<div class="sect">버전별 사용자</div><div class="list">'+(ks.length?ks.map(k=>`<div class="rw"><div class="in"><div class="who"><strong>${k?'V'+esc(k):'확인 안 됨'}</strong><span>${by[k].map(esc).join(', ')}</span></div><div class="per inf">${by[k].length}명</div></div></div>`).join('')
+    :'<div class="empty">없음</div>')+'</div>';
+  L.style.background='none';L.style.boxShadow='none';L.innerHTML=h;
+  L.querySelectorAll('[data-vi]').forEach(el=>el.onclick=()=>{const v=vs[+el.dataset.vi];if(cmpV(v.ver,rv)!==0||!rv) openVer(v); else openVer(v,true)});
+  L.querySelectorAll('.who strong,.who span').forEach(e=>fit(e,11));
+}
+let V=null;
+function openVer(v,view){const rv=(D.release||{}).ver||'';const c=rv?cmpV(v.ver,rv):1;V={v,req:false,back:c<0};
+  $('vT').innerHTML=`V${esc(v.ver)}<small>${v.date?kor(v.date):''}</small>`;
+  $('vNotes').innerHTML=v.notes.length?v.notes.map(n=>`<li>${esc(n)}</li>`).join(''):'<li>없음</li>';
+  $('vReq').style.display=view||V.back?'none':'flex';$('vSw').classList.remove('on');
+  $('vOk').style.display=view?'none':'block';$('vOk').textContent=V.back?'되돌리기':'배포';$('vNo').textContent=view?'닫기':'취소';
+  $('vdim').classList.add('on');$('vNotes').querySelectorAll('li').forEach(e=>fit(e,11))}
+$('vSw').onclick=()=>{V.req=!V.req;$('vSw').classList.toggle('on',V.req)};
+$('vNo').onclick=()=>$('vdim').classList.remove('on');
+$('vOk').onclick=()=>{if(busy||!V) return;setBusy(true);Bridge.deploy(V.v.ver,V.req,JSON.stringify(V.v.notes||[]))};
+
+// 인터넷 없이 쓰는 사용 코드
+let O=null;
+function openOff(p){O=Object.assign({pc:'',name:'',until:endOf(D.today,'m12'),pick:'m12',code:''},p||{});
+  if(p&&p.code!==undefined) O.pick=O.until?'-1':'0';
+  $('oPc').value=O.pc;$('oNm').value=O.name;$('oDate').min=D.today;$('oDate').value=O.until||endOf(D.today,'m12');
+  drawOff();showCode(O.code);$('odim').classList.add('on')}
+function drawOff(){
+  $('oChips').innerHTML=PER.map(([t,m])=>`<button class="chip ${O.pick===m?'on':''}" data-m="${m}">${t}</button>`).join('');
+  $('oChips').querySelectorAll('.chip').forEach(c=>c.onclick=()=>{const m=c.dataset.m;O.pick=m;
+    if(m==='0') O.until=''; else if(m==='-1') O.until=$('oDate').value; else {O.until=endOf(D.today,m);$('oDate').value=O.until}
+    drawOff()});
+  $('oDate').style.display=O.pick==='-1'?'block':'none';
+  $('oTill').textContent=O.until?kor(O.until)+'까지':'무기한'}
+$('oDate').onchange=()=>{O.until=$('oDate').value;drawOff()};
+function showCode(c){O.code=c||'';$('oRes').style.display=c?'block':'none';$('oOk').textContent=c?'다시 발급':'발급';if(!c) return;
+  const g=c.split('-');const rows=[];for(let i=0;i<g.length;i+=5) rows.push(g.slice(i,i+5).join('-'));
+  $('oCode').innerHTML=rows.map(r=>`<div>${esc(r)}</div>`).join('');$('oCode').querySelectorAll('div').forEach(e=>fit(e,10))}
+$('oOk').onclick=()=>{if(busy) return;const pc=$('oPc').value.toUpperCase().replace(/[^0-9A-F]/g,'');
+  if(pc.length!==16){toast('PC 번호는 16자리입니다');return}if(O.pick==='-1'&&!O.until) return;
+  setBusy(true);Bridge.issueOff(pc,$('oNm').value.trim(),O.until)};
+$('oNo').onclick=()=>$('odim').classList.remove('on');
+$('oCopy').onclick=()=>{if(O&&O.code) Bridge.copy(O.code)};
+$('oShare').onclick=()=>{if(O&&O.code) Bridge.share(O.code)};
+$('key').onclick=()=>openOff();
+$('pOff').onclick=()=>{const p=P;$('pdim').classList.remove('on');openOff({pc:p.code,name:p.name,until:p.until,code:p.off||''})};
+function onCode(c){setBusy(false);showCode(c);toast('발급했습니다')}
+function onCodeFail(m){setBusy(false);toast(m)}
 
 let xFn=null;
 function ask(t,btn,fn){$('xT').innerHTML=t;$('xOk').textContent=btn;xFn=fn;$('xdim').classList.add('on')}
@@ -245,12 +361,13 @@ $('pS').onclick=()=>setProd('sdh');
 $('pC').onclick=()=>setProd('cds');
 $('tReq').onclick=()=>{tab='req';render()};
 $('tUse').onclick=()=>{tab='use';render()};
+$('tRel').onclick=()=>{tab='rel';render()};
 $('ref').onclick=()=>{if(busy) return;setBusy(true);Bridge.refresh()};
 
 $('tOk').onclick=()=>{const a=$('tA').value.trim(),q=$('tQ').value.trim();if(!a||!q) return;
   $('tErr').textContent='';$('tOk').disabled=true;$('tOk').textContent='확인 중';Bridge.register(a,q)};
 
-function onData(d){D=d;if(d.prod) prod=d.prod;setBusy(false);$('pdim').classList.remove('on');$('ndim').classList.remove('on');
+function onData(d){D=d;if(d.prod) prod=d.prod;setBusy(false);$('pdim').classList.remove('on');$('ndim').classList.remove('on');$('vdim').classList.remove('on');
   $('ndot').classList.toggle('on',!!(d.notice&&d.notice.id));
   $('tok').classList.remove('on');$('tOk').disabled=false;$('tOk').textContent='등록';render()}
 function onDone(m){toast(m)}
